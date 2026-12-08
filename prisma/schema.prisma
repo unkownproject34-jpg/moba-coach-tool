@@ -40,6 +40,11 @@ model Team {
   members        TeamMember[]
   userViews      UserTeamView[]
   goals          Goal[]
+  /// Days without a game before a player is flagged inactive.
+  inactiveDays   Int          @default(3)
+  notifications  Notification[]
+  notificationPrefs NotificationPref[]
+  weeklyReports  WeeklyReport[]
   syncJobs       SyncJob[]
   savedComps     SavedComp[]
 }
@@ -182,6 +187,55 @@ model MatchEvent {
   @@index([matchId, type])
 }
 
+/// In-app notification for one user about one team. Text is stored as a message key + vars and
+/// translated when shown, so it follows the viewer's language.
+model Notification {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  teamId     String
+  team       Team      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  /// FORM_DROP | GOAL_ACHIEVED | NEW_CHAMPION | INACTIVE | EARLY_SPIKE
+  kind       String
+  messageKey String
+  varsJson   String
+  /// Same event is stored once per user (sync-scoped or day-scoped).
+  dedupeKey  String
+  readAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, readAt])
+}
+
+/// Per-team switch for one alert kind. No row = enabled.
+model NotificationPref {
+  id      String  @id @default(cuid())
+  teamId  String
+  team    Team    @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  kind    String
+  enabled Boolean @default(true)
+
+  @@unique([teamId, kind])
+}
+
+/// Weekly team report, generated Monday morning (team local time) for the week before. Kept as history.
+model WeeklyReport {
+  id            String   @id @default(cuid())
+  teamId        String
+  team          Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  /// Monday 00:00 team local time of the reported week (stored as a UTC instant).
+  weekStart     DateTime
+  generatedAt   DateTime @default(now())
+  /// Numbers snapshot (JSON), the source of truth for the page.
+  dataJson      String
+  /// Optional short Claude summary (Turkish). Null when the API is off or failed.
+  summary       String?
+  summarySource String   @default("template")
+
+  @@unique([teamId, weekStart])
+}
+
 model Goal {
   id          String   @id @default(cuid())
   teamId      String
@@ -276,6 +330,7 @@ model User {
   memberships   Membership[]
   teamViews     UserTeamView[]
   dailyUsage    DailyUsage[]
+  notifications Notification[]
 }
 
 model Session {

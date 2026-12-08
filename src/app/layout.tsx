@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Geist, Geist_Mono } from "next/font/google";
 import { I18nProvider } from "@/i18n";
 import { tr } from "@/i18n/tr";
+import { NotificationBell } from "@/components/NotificationBell";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin", "latin-ext"] });
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <span className="text-sm text-slate-400">{tr.app.subtitle}</span>
               <div className="ml-auto flex gap-4 text-sm text-slate-400 print:hidden">
                 <Link href="/champions" className="hover:text-slate-200">{tr.nav.champions}</Link>
+                <NotificationBell />
                 <Link href="/settings" className="hover:text-slate-200">{tr.nav.settings}</Link>
               </div>
             </div>
