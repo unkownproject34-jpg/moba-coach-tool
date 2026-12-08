@@ -17,6 +17,7 @@
     "demo:clean": "tsx scripts/demo-fixture.ts clean"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
     "@prisma/adapter-better-sqlite3": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "dotenv": "^18.0.10",

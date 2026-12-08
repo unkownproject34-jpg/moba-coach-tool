@@ -1,0 +1,33 @@
+import { db } from "@/server/db";
+import { handleError, jsonError } from "@/server/http";
+
+export async function PATCH(req: Request, ctx: RouteContext<"/api/saved/[savedId]">) {
+  const { savedId } = await ctx.params;
+  const b = (await req.json().catch(() => null)) as { name?: string; notes?: string; tags?: string[]; state?: unknown } | null;
+  if (!b) return jsonError("BAD_REQUEST", 400);
+  try {
+    const row = await db.savedComp.update({
+      where: { id: savedId },
+      data: {
+        ...(b.name?.trim() ? { name: b.name.trim().slice(0, 120) } : {}),
+        ...(b.notes !== undefined ? { notes: b.notes?.trim() || null } : {}),
+        ...(b.tags ? { tags: b.tags.map((t) => t.trim().replace(/,/g, "")).filter(Boolean).join(",") } : {}),
+        ...(b.state !== undefined ? { stateJson: JSON.stringify(b.state) } : {}),
+      },
+    });
+    return Response.json(row);
+  } catch (e) {
+    return handleError(e);
+  }
+}
+
+/** Coach deletes one of their saved comps/drafts from the list. */
+export async function DELETE(_req: Request, ctx: RouteContext<"/api/saved/[savedId]">) {
+  const { savedId } = await ctx.params;
+  try {
+    await db.savedComp.delete({ where: { id: savedId } });
+    return new Response(null, { status: 204 });
+  } catch (e) {
+    return handleError(e);
+  }
+}
