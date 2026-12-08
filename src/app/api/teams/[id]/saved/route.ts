@@ -1,3 +1,4 @@
+import { guardTeam } from "@/server/auth/guard";
 import { connection } from "next/server";
 import { db } from "@/server/db";
 import { handleError, jsonError } from "@/server/http";
@@ -5,6 +6,8 @@ import { handleError, jsonError } from "@/server/http";
 export async function GET(req: Request, ctx: RouteContext<"/api/teams/[id]/saved">) {
   await connection();
   const { id } = await ctx.params;
+  const g = await guardTeam(req, id, "view");
+  if (!g.ok) return g.response;
   const kind = new URL(req.url).searchParams.get("kind");
   const rows = await db.savedComp.findMany({
     where: { teamId: id, ...(kind ? { kind } : {}) },
@@ -15,6 +18,8 @@ export async function GET(req: Request, ctx: RouteContext<"/api/teams/[id]/saved
 
 export async function POST(req: Request, ctx: RouteContext<"/api/teams/[id]/saved">) {
   const { id } = await ctx.params;
+  const g = await guardTeam(req, id, "view");
+  if (!g.ok) return g.response;
   const b = (await req.json().catch(() => null)) as {
     kind?: string;
     name?: string;

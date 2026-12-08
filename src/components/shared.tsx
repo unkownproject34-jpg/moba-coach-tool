@@ -23,6 +23,9 @@ export async function api<T>(url: string, init?: RequestInit): Promise<T> {
     cache: "no-store",
   });
   if (res.status === 204) return undefined as T;
+  if (res.status === 401 && typeof window !== "undefined" && !window.location.pathname.startsWith("/login") && !window.location.pathname.startsWith("/signup")) {
+    window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+  }
   const body = await res.json().catch(() => ({ error: "generic" }));
   if (!res.ok) throw new ApiError(body as ApiErrorBody);
   return body as T;

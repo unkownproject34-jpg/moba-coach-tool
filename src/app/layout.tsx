@@ -24,9 +24,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 {tr.app.title}
               </Link>
               <span className="text-sm text-slate-400">{tr.app.subtitle}</span>
-              <Link href="/champions" className="ml-auto text-sm text-slate-400 hover:text-slate-200 print:hidden">
-                {tr.nav.champions}
-              </Link>
+              <div className="ml-auto flex gap-4 text-sm text-slate-400 print:hidden">
+                <Link href="/champions" className="hover:text-slate-200">{tr.nav.champions}</Link>
+                <Link href="/settings" className="hover:text-slate-200">{tr.nav.settings}</Link>
+              </div>
             </div>
           </header>
           <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">{children}</main>

@@ -1,3 +1,4 @@
+import { guardTeam } from "@/server/auth/guard";
 import { connection } from "next/server";
 import { db } from "@/server/db";
 import { buildDashboard } from "@/server/dashboard";
@@ -7,13 +8,15 @@ import { analysisConfig } from "@/core/config";
 export async function GET(req: Request, ctx: RouteContext<"/api/teams/[id]">) {
   await connection();
   const { id } = await ctx.params;
+  const g = await guardTeam(req, id, "view");
+  if (!g.ok) return g.response;
   const url = new URL(req.url);
   const n = Number(url.searchParams.get("n")) || analysisConfig.defaultMatchCount;
   const matchCount = Math.max(5, Math.min(100, n));
   const weekParam = url.searchParams.get("week");
   const week = weekParam ? new Date(weekParam) : undefined;
   try {
-    const dash = await buildDashboard(id, { matchCount, week: week && !isNaN(+week) ? week : undefined });
+    const dash = await buildDashboard(id, { matchCount, week: week && !isNaN(+week) ? week : undefined, userId: g.value.viewer.userId });
     if (!dash) return jsonError("NOT_FOUND", 404);
     return Response.json(dash);
   } catch (e) {
@@ -24,6 +27,8 @@ export async function GET(req: Request, ctx: RouteContext<"/api/teams/[id]">) {
 /** Update champion-pool thresholds. */
 export async function PATCH(req: Request, ctx: RouteContext<"/api/teams/[id]">) {
   const { id } = await ctx.params;
+  const g = await guardTeam(req, id, "edit");
+  if (!g.ok) return g.response;
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const data: { poolMinGames?: number; poolMinWinRate?: number; poolDays?: number; name?: string } = {};
   if (typeof body.poolMinGames === "number" && body.poolMinGames >= 1 && body.poolMinGames <= 100)

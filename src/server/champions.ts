@@ -72,41 +72,49 @@ export function toAttrs(r: CharacterAttributes): CharacterAttrs {
   } as CharacterAttrs;
 }
 
-export async function listChampions(): Promise<CharacterAttrs[]> {
+/** Global seed merged with one organization's overrides (overrides win and show as source "coach"). */
+export async function listChampions(orgId?: string | null): Promise<CharacterAttrs[]> {
   await ensureChampions();
   const rows = await db.characterAttributes.findMany({ where: { gameId: GAME }, orderBy: { characterKey: "asc" } });
-  return rows.map(toAttrs);
+  const overrides = orgId
+    ? new Map((await db.orgChampionOverride.findMany({ where: { organizationId: orgId } })).map((o) => [o.characterKey, JSON.parse(o.attrsJson) as Partial<CharacterAttrs>]))
+    : new Map<string, Partial<CharacterAttrs>>();
+  return rows.map((r) => applyOverride(toAttrs(r), overrides.get(r.characterKey)));
+}
+
+function applyOverride(base: CharacterAttrs, o: Partial<CharacterAttrs> | undefined): CharacterAttrs {
+  if (!o) return base;
+  return { ...base, ...o, key: base.key, source: "coach", needsReview: false, patch: base.patch };
 }
 
 /** Coach edit: validated partial update, marks source = coach. */
-export async function updateChampion(key: string, body: Record<string, unknown>) {
-  const data: Record<string, unknown> = { source: "coach", needsReview: false };
+/** Organization edit: validated partial update stored as that organization's override (global seed untouched). */
+export async function updateChampion(orgId: string, key: string, body: Record<string, unknown>) {
+  const base = await db.characterAttributes.findUnique({ where: { gameId_characterKey: { gameId: GAME, characterKey: key } } });
+  if (!base) throw new Error("unknown champion");
+  const existing = await db.orgChampionOverride.findUnique({ where: { organizationId_characterKey: { organizationId: orgId, characterKey: key } } });
+  const patch: Record<string, unknown> = {};
   for (const a of NUMERIC_ATTRS) {
     const v = body[a];
-    if (v === null || (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 3)) data[a] = v;
+    if (v === null || (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 3)) patch[a] = v;
   }
-  if (["AD", "AP", "MIXED", "TRUE"].includes(body.damageType as string)) data.damageType = body.damageType;
-  if (["MELEE", "RANGED"].includes(body.rangeType as string)) data.rangeType = body.rangeType;
-  if (["EARLY", "MID", "LATE"].includes(body.scaling as string)) data.scaling = body.scaling;
-  if (Array.isArray(body.roles)) {
-    data.roles = (body.roles as string[]).filter((r) => ["TOP", "JUNGLE", "MID", "BOT", "SUPPORT"].includes(r)).join(",");
-  }
-  const meta = await getDdragonMeta();
-  if (meta) data.patch = meta.version;
-  const row = await db.characterAttributes.update({
-    where: { gameId_characterKey: { gameId: GAME, characterKey: key } },
-    data,
+  if (["AD", "AP", "MIXED", "TRUE"].includes(body.damageType as string)) patch.damageType = body.damageType;
+  if (["MELEE", "RANGED"].includes(body.rangeType as string)) patch.rangeType = body.rangeType;
+  if (["EARLY", "MID", "LATE"].includes(body.scaling as string)) patch.scaling = body.scaling;
+  if (Array.isArray(body.roles)) patch.roles = (body.roles as string[]).filter((r) => ["TOP", "JUNGLE", "MID", "BOT", "SUPPORT"].includes(r));
+  const merged = { ...(existing ? JSON.parse(existing.attrsJson) : {}), ...patch };
+  await db.orgChampionOverride.upsert({
+    where: { organizationId_characterKey: { organizationId: orgId, characterKey: key } },
+    update: { attrsJson: JSON.stringify(merged) },
+    create: { organizationId: orgId, characterKey: key, attrsJson: JSON.stringify(merged) },
   });
-  return toAttrs(row);
+  return applyOverride(toAttrs(base), merged);
 }
 
 /** Restore the shipped seed values for a champion. */
-export async function resetChampion(key: string) {
-  const row = await db.characterAttributes.findUnique({ where: { gameId_characterKey: { gameId: GAME, characterKey: key } } });
-  if (!row?.seedJson) return null;
-  const s = JSON.parse(row.seedJson) as SeedAttrs;
-  const { gameId: _g, characterKey: _k, ...data } = seedData(s, row.patch ?? "unknown");
-  void _g;
-  void _k;
-  return toAttrs(await db.characterAttributes.update({ where: { id: row.id }, data }));
+/** Drop this organization's overrides for a champion (back to the global seed). */
+export async function resetChampion(orgId: string, key: string) {
+  await db.orgChampionOverride.deleteMany({ where: { organizationId: orgId, characterKey: key } });
+  const base = await db.characterAttributes.findUnique({ where: { gameId_characterKey: { gameId: GAME, characterKey: key } } });
+  return base ? toAttrs(base) : null;
 }

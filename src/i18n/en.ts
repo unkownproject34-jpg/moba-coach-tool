@@ -1,6 +1,8 @@
 import type { Dictionary } from "./tr";
 
 export const en: Dictionary = {
+  auth: { loginTitle: "Log in", signupTitle: "Create account", name: "Name", email: "Email", password: "Password (min. 8 characters)", login: "Log in", signup: "Create account", noAccount: "No account yet?", haveAccount: "Already have an account?", badLogin: "Wrong email or password.", signupFailed: "Could not create the account. The email may already be registered.", rateLimited: "Too many attempts. Wait a moment and try again.", changeFailed: "Could not change the password. Check your current password.", changed: "Your password was changed." },
+  settings: { title: "Account and organization", password: "Password", currentPassword: "Current password", newPassword: "New password", changePassword: "Change password", logout: "Log out", orgs: "My organizations", noOrg: "You are not in an organization yet. Create one.", orgName: "Organization name", createOrg: "Create organization", members: "Members", added: "Member added.", confirmRemove: "Remove this member from the organization?", tempPasswordPrompt: "New temporary password (min. 8 characters):", tempPassword: "Temporary password (min. 8)", resetDone: "Password reset; the user's open sessions were signed out.", addMember: "Add member", resetPassword: "Reset password", remove: "Remove" },
   app: { title: "MOBA Coach Analysis", subtitle: "League of Legends · Team dashboard", teams: "Teams" },
   status: { noKey: "RIOT_API_KEY is not set. Add it to .env and restart the server." },
   home: {
@@ -16,7 +18,7 @@ export const en: Dictionary = {
     create: "Create team",
     creating: "Checking Riot IDs…",
   },
-  roles: { TOP: "Top", JUNGLE: "Jungle", MID: "Mid", BOT: "Bot", SUPPORT: "Support", UNKNOWN: "Unknown", none: "No role" },
+  roles: { org: { owner: "Owner", coach: "Coach", analyst: "Analyst", player: "Player" }, TOP: "Top", JUNGLE: "Jungle", MID: "Mid", BOT: "Bot", SUPPORT: "Support", UNKNOWN: "Unknown", none: "No role" },
   errors: {
     RIOT_AUTH: "Riot API key is missing, invalid or expired (development keys expire every 24 hours).",
     RIOT_API: "The Riot API is not responding right now. Try again shortly.",
@@ -138,7 +140,7 @@ export const en: Dictionary = {
       AVG_EARLY_DEATHS: "Avg early deaths (before 15 min)",
     },
   },
-  nav: { dashboard: "Dashboard", compLab: "Comp Lab", draft: "Draft board", saved: "Saved", champions: "Champion database" },
+  nav: { settings: "Settings", dashboard: "Dashboard", compLab: "Comp Lab", draft: "Draft board", saved: "Saved", champions: "Champion database" },
   comp: {
     title: "Comp Lab",
     intro: "Analyze a planned comp and see alternatives built only from your players' real pools. The decision is always yours.",
