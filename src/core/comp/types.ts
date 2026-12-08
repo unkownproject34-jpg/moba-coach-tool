@@ -68,6 +68,8 @@ export interface PlayerPool {
   displayName: string;
   role: Role | null;
   history: CharacterHistory[];
+  /** Games per role in the last 90 days (to spot a planned role the player rarely plays). */
+  roleGames?: Partial<Record<Role, number>>;
 }
 
 export interface PoolThresholds {

@@ -138,6 +138,7 @@ export const en: Dictionary = {
     DUPLICATE: "The same champion is picked twice.",
     championPh: "Champion",
     noPlayer: "No player in this role",
+    roleMismatch: "Mostly plays {role} ({games}/{total} games)",
     loading: "Loading data…",
     archetype: "Archetype",
     secondary: "secondary",

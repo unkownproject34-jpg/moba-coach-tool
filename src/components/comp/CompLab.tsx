@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useI18n } from "@/i18n";
 import { ROLES, type Role } from "@/core/types";
 import { analyzeComp } from "@/core/comp/analyze";
-import { pickComfort, poolForRole, roleCandidates } from "@/core/comp/comfort";
+import { pickComfort, poolForRole, roleCandidates, roleMismatch } from "@/core/comp/comfort";
 import { evaluate, generateAlternatives, GOALS, scoreContext, type AltResult, type Goal } from "@/core/comp/alternatives";
 import { ARCHETYPES, type Archetype, type Pick } from "@/core/comp/types";
 import { api, Champion, ChampionMetaProvider, useChampionName } from "../shared";
@@ -161,10 +161,18 @@ function CompLabBody({ data, initial, teamId }: { data: CompData; initial: CompS
             <tbody>
               {ROLES.map((r) => {
                 const c = s.picks[r] ? pickComfort(r, s.picks[r]!, data.pools, thresholds) : null;
+                const mismatch = roleMismatch(poolForRole(data.pools, r));
                 return (
                   <tr key={r} className="border-t border-white/5">
                     <td className="td w-20 text-slate-400">{t(`roles.${r}`)}</td>
-                    <td className="td w-36 truncate text-xs">{poolForRole(data.pools, r)?.displayName ?? <span className="text-slate-500">{t("comp.noPlayer")}</span>}</td>
+                    <td className="td w-36 text-xs">
+                      <div className="truncate">{poolForRole(data.pools, r)?.displayName ?? <span className="text-slate-500">{t("comp.noPlayer")}</span>}</div>
+                      {mismatch && (
+                        <div className="text-[10px] text-amber-300">
+                          {t("comp.roleMismatch", { role: t(`roles.${mismatch.role}`), games: mismatch.games, total: mismatch.total })}
+                        </div>
+                      )}
+                    </td>
                     <td className="td">
                       <div className="flex items-center gap-2">
                         {s.picks[r] && <Champion characterKey={s.picks[r]!} size={24} showName={false} />}

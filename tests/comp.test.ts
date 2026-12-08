@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CHAMPION_SEED, parseSeedRow } from "@/games/lol/championSeed";
 import { analyzeComp } from "@/core/comp/analyze";
-import { comfortLabel, roleCandidates } from "@/core/comp/comfort";
+import { comfortLabel, roleCandidates, roleMismatch } from "@/core/comp/comfort";
 import { generateAlternatives } from "@/core/comp/alternatives";
 import { DRAFT_ORDER, draftView, nextPickOptions } from "@/core/comp/draft";
 import type { AttrMap, CharacterHistory, Pick, PlayerPool } from "@/core/comp/types";
@@ -193,5 +193,17 @@ describe("draft", () => {
     expect(new Set(opts.map((o) => o.role)).size).toBe(5);
     for (const r of ROLES) expect(opts.filter((o) => o.role === r).length).toBeGreaterThanOrEqual(2);
     expect(opts.find((o) => o.key === pools[0].history[0].key)).toBeUndefined();
+  });
+});
+
+describe("role mismatch hint", () => {
+  const pool = (role: Role, roleGames: Partial<Record<Role, number>>): PlayerPool => ({ playerId: "p", displayName: "P", role, history: [], roleGames });
+  it("flags a planned role the player rarely plays", () => {
+    expect(roleMismatch(pool("TOP", { JUNGLE: 19, TOP: 1, MID: 1 }))).toEqual({ role: "JUNGLE", games: 19, total: 21 });
+  });
+  it("stays quiet when the planned role is played enough or data is thin", () => {
+    expect(roleMismatch(pool("TOP", { TOP: 4, JUNGLE: 6 }))).toBeNull();
+    expect(roleMismatch(pool("TOP", { JUNGLE: 3 }))).toBeNull();
+    expect(roleMismatch(pool("MID", { MID: 10 }))).toBeNull();
   });
 });

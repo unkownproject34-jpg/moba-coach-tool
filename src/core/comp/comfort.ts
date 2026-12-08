@@ -86,3 +86,17 @@ export function roleCandidates(
     .sort((x, y) => COMFORT_SCORE[y.label] - COMFORT_SCORE[x.label] || y.h.games - x.h.games)
     .map(({ h, label }) => ({ key: h.key, label }));
 }
+
+/**
+ * The role a player actually plays most (last 90 days), when it is not the planned role and
+ * the planned role is under a third of their games. null = no mismatch worth flagging.
+ */
+export function roleMismatch(pool: PlayerPool | null | undefined): { role: Role; games: number; total: number } | null {
+  if (!pool?.role || !pool.roleGames) return null;
+  const entries = Object.entries(pool.roleGames) as [Role, number][];
+  const total = entries.reduce((s, [, n]) => s + n, 0);
+  if (total < 5) return null;
+  const [top, games] = entries.sort((a, b) => b[1] - a[1])[0];
+  if (top === pool.role || (pool.roleGames[pool.role] ?? 0) >= total / 3) return null;
+  return { role: top, games, total };
+}

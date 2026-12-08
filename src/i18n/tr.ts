@@ -162,6 +162,7 @@ export const tr = {
     DUPLICATE: "Aynı şampiyon iki kez seçilmiş.",
     championPh: "Şampiyon",
     noPlayer: "Bu rolde oyuncu yok",
+    roleMismatch: "Çoğunlukla {role} oynuyor ({games}/{total} maç)",
     loading: "Veriler yükleniyor…",
     archetype: "Arketip",
     secondary: "ikincil",
