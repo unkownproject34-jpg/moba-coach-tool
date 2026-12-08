@@ -65,6 +65,12 @@ scripts/                      dev helpers (e.g. find sample Riot IDs via the API
 
 ## Decisions
 
+- Players per team: 1–10 (5 starters + substitutes), each with a planned role.
+- Schema is applied with `prisma db push` (no migrations yet); add migrations when moving to Postgres.
+- league-v4 (challenger ladder) is used only by `scripts/sample-ids.ts` to find test Riot IDs.
+- Champion names shown in Turkish via Data Dragon `tr_TR` data; icons from Data Dragon CDN.
+- Dashboard polls `/api/teams/[id]/sync` every 2 s while a sync runs and refreshes numbers as data arrives.
+
 - Prisma pinned to 7.10.1 (npm `latest` tag pointed at an 8.0 RC); SQLite via `@prisma/adapter-better-sqlite3`.
 - npm 11 blocks install scripts: approved better-sqlite3, esbuild, prisma, @prisma/engines via `npm install-scripts approve`.
 - Match stats stored for all 10 participants (not just our players) so Phase 2 can analyse opponents/comps.
@@ -72,7 +78,7 @@ scripts/                      dev helpers (e.g. find sample Riot IDs via the API
 - Raw match JSON is stored on `Match.rawJson` so new metrics can be derived later without refetching.
 - Generic stats (K/D/A, CS, gold, damage, role, character) live in `PlayerMatchStats`; LoL-only fields (vision, wards, championId, positions) in `LolParticipantStats` (1:1).
 - Roles normalised to TOP / JUNGLE / MID / BOT / SUPPORT (Riot's UTILITY → SUPPORT, BOTTOM → BOT).
-- Counted queues: ranked solo (420), ranked flex (440), normal draft (400), normal blind (430), quickplay (490); configurable in `src/core/config.ts`. Remakes (<5 min or early surrender) excluded.
+- Counted queues: ranked solo (420) and ranked flex (440) only (`COUNTED_QUEUES` in `src/games/lol/routing.ts`); match ids are requested per queue so ARAM/Arena games are never fetched. Remakes (<5 min or early surrender) excluded.
 - Default fetch size 30 matches/player; coach picks 20/30/50 when syncing. Sync is incremental (new IDs only).
 - Sync runs as an in-process background job (`SyncJob` table + polling) because dev-key limits (20/1s, 100/2min) make a 5×50 first sync take ~10 min. Limits configurable via `RIOT_RATE_LIMITS`.
 - "Previous 30 days" for form = days 7–37 ago (the 30 days before the last 7). Drop warning when last-7 has ≥3 games, baseline ≥5, and WR drops ≥15 pp, or KDA drops ≥25%, or CS/min drops ≥10%.
