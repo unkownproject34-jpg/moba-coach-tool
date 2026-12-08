@@ -7,6 +7,7 @@ import { GAME_ID, resolveRiotId } from "@/games/lol/ingest";
 import { defaultPlatform, parseRiotId, PLATFORMS } from "@/games/lol/routing";
 import { ROLES } from "@/core/types";
 import { RiotNotFoundError } from "@/games/lol/riot/client";
+import { backfillMainAccounts } from "@/server/accounts";
 
 export async function GET(req: Request) {
   await connection();
@@ -75,6 +76,7 @@ export async function POST(req: Request) {
     if (notFound.length) return jsonError("RIOT_ID_NOT_FOUND", 404, { indexes: notFound });
     if (new Set(resolved.map((r) => r.puuid)).size !== resolved.length) return jsonError("DUPLICATE_PLAYER", 400);
 
+    const playerIds: string[] = [];
     const team = await db.$transaction(async (tx) => {
       const t = await tx.team.create({ data: { name, platform, gameId: GAME_ID, organizationId: org.organizationId } });
       for (const [slot, r] of resolved.entries()) {
@@ -84,9 +86,11 @@ export async function POST(req: Request) {
           create: { gameId: GAME_ID, externalId: r.puuid, displayName: r.displayName, platform },
         });
         await tx.teamMember.create({ data: { teamId: t.id, playerId: player.id, role: r.role, slot } });
+        playerIds.push(player.id);
       }
       return t;
     });
+    await backfillMainAccounts(playerIds);
     return Response.json({ id: team.id }, { status: 201 });
   } catch (e) {
     return handleError(e);

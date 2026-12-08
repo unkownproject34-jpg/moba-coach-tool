@@ -5,9 +5,10 @@ import "server-only";
 
 import { db } from "./db";
 import { RiotAuthError, RiotNotFoundError, getAccountByPuuid } from "@/games/lol/riot/client";
-import { FIXTURE_PREFIX, ingestMatch, ingestTimeline, linkTrackedPlayers, partitionStored, recentMatchIds } from "@/games/lol/ingest";
+import { FIXTURE_PREFIX, ingestMatch, ingestTimeline, linkTrackedAccounts, partitionStored, recentMatchIds } from "@/games/lol/ingest";
 import { analysisConfig } from "@/core/config";
 import { needsNameRefresh } from "@/core/schedule";
+import { backfillMainAccounts } from "./accounts";
 
 export type SyncTrigger = "manual" | "auto";
 
@@ -52,22 +53,33 @@ async function progress(jobId: string, data: { totalSteps?: number; doneSteps?: 
   await db.syncJob.update({ where: { id: jobId }, data });
 }
 
-/** Players are tracked by PUUID; re-read the Riot ID now and then so renames show up. */
-async function refreshNames(platform: string, players: { id: string; externalId: string; displayName: string; nameCheckedAt: Date | null }[]) {
+/** Accounts are tracked by PUUID; re-read each Riot ID now and then so renames show up. */
+async function refreshNames(accounts: TrackedAccount[]) {
   const now = new Date();
   const every = analysisConfig.autoSync.nameRefreshHours * 3_600_000;
-  for (const p of players) {
-    if (!needsNameRefresh(p.nameCheckedAt, now, every)) continue;
+  for (const a of accounts) {
+    if (!needsNameRefresh(a.nameCheckedAt, now, every)) continue;
     try {
-      const acc = await getAccountByPuuid(platform, p.externalId);
-      const name = acc.gameName && acc.tagLine ? `${acc.gameName}#${acc.tagLine}` : p.displayName;
-      await db.player.update({ where: { id: p.id }, data: { displayName: name, nameCheckedAt: now } });
-      p.displayName = name;
+      const acc = await getAccountByPuuid(a.platform, a.puuid);
+      const name = acc.gameName && acc.tagLine ? `${acc.gameName}#${acc.tagLine}` : a.displayName;
+      await db.playerAccount.update({ where: { id: a.id }, data: { displayName: name, nameCheckedAt: now } });
+      if (a.isMain) await db.player.update({ where: { id: a.playerId }, data: { displayName: name, nameCheckedAt: now } });
+      a.displayName = name;
     } catch (e) {
       if (!(e instanceof RiotNotFoundError)) throw e;
-      await db.player.update({ where: { id: p.id }, data: { nameCheckedAt: now } });
+      await db.playerAccount.update({ where: { id: a.id }, data: { nameCheckedAt: now } });
     }
   }
+}
+
+interface TrackedAccount {
+  id: string;
+  playerId: string;
+  puuid: string;
+  displayName: string;
+  platform: string;
+  isMain: boolean;
+  nameCheckedAt: Date | null;
 }
 
 async function runJob(jobId: string) {
@@ -76,24 +88,30 @@ async function runJob(jobId: string) {
     include: { team: { include: { members: { include: { player: true }, orderBy: { slot: "asc" } } } } },
   });
   const { team } = job;
-  const players = team.members.map((m) => m.player).filter((p) => !p.externalId.startsWith(FIXTURE_PREFIX));
+  const playerIds = team.members.map((m) => m.player).filter((p) => !p.externalId.startsWith(FIXTURE_PREFIX)).map((p) => p.id);
   try {
-    await db.syncJob.update({ where: { id: jobId }, data: { status: "running", totalSteps: players.length } });
+    await backfillMainAccounts(playerIds);
+    // Every account of every tracked player (main + alts), skipping synthetic demo players.
+    const accounts: TrackedAccount[] = await db.playerAccount.findMany({
+      where: { playerId: { in: playerIds }, NOT: { puuid: { startsWith: FIXTURE_PREFIX } } },
+      orderBy: [{ isMain: "desc" }, { createdAt: "asc" }],
+    });
+    await db.syncJob.update({ where: { id: jobId }, data: { status: "running", totalSteps: accounts.length } });
 
-    // 0) Riot ID renames (account-v1 by-puuid, at most every few hours per player)
-    await refreshNames(team.platform, players);
+    // 0) Riot ID renames (account-v1 by-puuid, at most every few hours per account)
+    await refreshNames(accounts);
 
-    // 1) match id lists (cheap: 2 calls per player)
+    // 1) match id lists (cheap: 2 calls per account), each account on its own platform
     const ids = new Set<string>();
     let done = 0;
-    for (const p of players) {
-      for (const id of await recentMatchIds(team.platform, p.externalId, job.matchCount)) ids.add(id);
-      await progress(jobId, { doneSteps: ++done, message: `ids:${p.displayName}` });
+    for (const a of accounts) {
+      for (const id of await recentMatchIds(a.platform, a.puuid, job.matchCount)) ids.add(id);
+      await progress(jobId, { doneSteps: ++done, message: `ids:${a.displayName}` });
     }
 
     // 2) only fetch what is not stored yet (shared games across teammates are fetched once)
     const { missing, needTimeline } = await partitionStored([...ids]);
-    const total = players.length + missing.length * 2 + needTimeline.length;
+    const total = accounts.length + missing.length * 2 + needTimeline.length;
     await progress(jobId, { totalSteps: total });
 
     const timelineQueue = [...needTimeline];
@@ -107,8 +125,10 @@ async function runJob(jobId: string) {
       await progress(jobId, { doneSteps: ++done, message: `timeline:${id}` });
     }
 
-    await linkTrackedPlayers(players);
-    await db.player.updateMany({ where: { id: { in: players.map((p) => p.id) } }, data: { lastSyncedAt: new Date() } });
+    const now = new Date();
+    await linkTrackedAccounts(accounts);
+    await db.playerAccount.updateMany({ where: { id: { in: accounts.map((a) => a.id) } }, data: { lastSyncedAt: now } });
+    await db.player.updateMany({ where: { id: { in: playerIds } }, data: { lastSyncedAt: now } });
     await db.syncJob.update({
       where: { id: jobId },
       data: { status: "done", doneSteps: total, totalSteps: total, finishedAt: new Date(), message: null },

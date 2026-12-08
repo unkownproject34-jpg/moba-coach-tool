@@ -2,7 +2,7 @@ import "server-only";
 // LoL ingest: resolve Riot IDs, fetch new matches/timelines once, store them.
 
 import { db } from "@/server/db";
-import { COUNTED_QUEUES, parseRiotId } from "./routing";
+import { COUNTED_QUEUES, PLATFORMS, parseRiotId } from "./routing";
 import { getAccountByRiotId, getMatch, getMatchIds, getTimeline } from "./riot/client";
 import { mapMatch, mapParticipant, mapTimeline } from "./mapping";
 
@@ -51,14 +51,15 @@ export async function ingestMatch(platform: string, matchId: string): Promise<bo
   });
   if (existing) return !existing.timelineFetched && !existing.isRemake;
 
-  const dto = await getMatch(platform, matchId);
+  const dto = await getMatch(platformFromMatchId(matchId, platform), matchId);
   const m = mapMatch(dto);
   const puuids = dto.info.participants.map((p) => p.puuid);
-  const tracked = await db.player.findMany({
-    where: { gameId: GAME_ID, externalId: { in: puuids } },
-    select: { id: true, externalId: true },
+  // Any tracked account (main or alt) links the participant to its player.
+  const tracked = await db.playerAccount.findMany({
+    where: { gameId: GAME_ID, puuid: { in: puuids } },
+    select: { playerId: true, puuid: true },
   });
-  const trackedId = new Map(tracked.map((p) => [p.externalId, p.id]));
+  const trackedId = new Map(tracked.map((a) => [a.puuid, a.playerId]));
 
   await db.$transaction(async (tx) => {
     const match = await tx.match.create({
@@ -85,7 +86,7 @@ export async function ingestTimeline(platform: string, matchId: string) {
     select: { id: true, timelineFetched: true },
   });
   if (!match || match.timelineFetched) return;
-  const t = await getTimeline(platform, matchId);
+  const t = await getTimeline(platformFromMatchId(matchId, platform), matchId);
   const rows = mapTimeline(t);
   await db.$transaction([
     db.matchEvent.deleteMany({ where: { matchId: match.id } }),
@@ -94,12 +95,18 @@ export async function ingestTimeline(platform: string, matchId: string) {
   ]);
 }
 
-/** Attach already-stored participant rows to tracked players (e.g. player added after matches were stored). */
-export async function linkTrackedPlayers(players: { id: string; externalId: string }[]) {
-  for (const p of players) {
+/** Attach already-stored participant rows to tracked players (e.g. an account added after matches were stored). */
+export async function linkTrackedAccounts(accounts: { playerId: string; puuid: string }[]) {
+  for (const a of accounts) {
     await db.playerMatchStats.updateMany({
-      where: { playerExternalId: p.externalId, playerId: null },
-      data: { playerId: p.id },
+      where: { playerExternalId: a.puuid, playerId: null },
+      data: { playerId: a.playerId },
     });
   }
+}
+
+/** Match ids look like "TR1_123456": the prefix is the platform the match was played on. */
+export function platformFromMatchId(matchId: string, fallback: string): string {
+  const prefix = matchId.split("_")[0];
+  return PLATFORMS[prefix] ? prefix : fallback;
 }
