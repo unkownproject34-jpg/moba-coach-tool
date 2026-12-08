@@ -9,10 +9,12 @@ import { analysisConfig } from "@/core/config";
 import { api, ChampionMetaProvider, errorText, useLabels, winRateClass, ApiError } from "./shared";
 import { PlayerPanel } from "./PlayerPanel";
 import { TeamNav } from "./comp/common";
+import { WhatsNewPanel } from "./WhatsNewPanel";
 
 interface SyncJob {
   id: string;
   status: "queued" | "running" | "done" | "error";
+  trigger: "manual" | "auto";
   totalSteps: number;
   doneSteps: number;
   error: string | null;
@@ -40,6 +42,13 @@ function DashboardInner({ teamId }: { teamId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [job, setJob] = useState<SyncJob | null>(null);
   const [selected, setSelected] = useState(0);
+  // Record the visit first so "what's new" uses the right baseline (see /api/teams/[id]/visit).
+  const [visited, setVisited] = useState(false);
+  useEffect(() => {
+    api(`/api/teams/${teamId}/visit`, { method: "POST", body: "{}" })
+      .catch(() => undefined)
+      .finally(() => setVisited(true));
+  }, [teamId]);
 
   const load = useCallback(async () => {
     try {
@@ -53,10 +62,11 @@ function DashboardInner({ teamId }: { teamId: string }) {
   }, [teamId, n, week, i18n]);
 
   useEffect(() => {
+    if (!visited) return;
     // data fetch on mount/param change; state is set after the await
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
-  }, [load]);
+  }, [load, visited]);
 
   // keep the latest loader for the polling loop without restarting it
   const loadRef = useRef(load);
@@ -64,38 +74,45 @@ function DashboardInner({ teamId }: { teamId: string }) {
     loadRef.current = load;
   }, [load]);
 
-  const [polling, setPolling] = useState(true);
+  // Syncs also start on their own (scheduler), so keep watching: every 2 s while a job runs, else every 30 s.
+  const [pollKick, setPollKick] = useState(0);
   useEffect(() => {
-    if (!polling) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let ticks = 0;
+    let wasRunning = false;
     const tick = async () => {
       const j = await api<SyncJob | null>(`/api/teams/${teamId}/sync`).catch(() => null);
       if (stopped) return;
       setJob(j);
-      if (j && (j.status === "queued" || j.status === "running")) {
+      const running = !!j && (j.status === "queued" || j.status === "running");
+      if (running) {
         if (++ticks % 5 === 0) loadRef.current(); // refresh numbers while data flows in
-        timer = setTimeout(tick, 2000);
-      } else {
-        setPolling(false);
-        if (j?.status === "done" && ticks > 0) loadRef.current();
+      } else if (wasRunning && j?.status === "done") {
+        loadRef.current();
       }
+      wasRunning = running;
+      timer = setTimeout(tick, running ? 2000 : 30_000);
     };
     tick();
     return () => {
       stopped = true;
       clearTimeout(timer);
     };
-  }, [polling, teamId]);
+  }, [pollKick, teamId]);
 
   async function startSync() {
     try {
       setJob(await api<SyncJob>(`/api/teams/${teamId}/sync`, { method: "POST", body: JSON.stringify({ matchCount: n }) }));
-      setPolling(true);
+      setPollKick((k) => k + 1);
     } catch (e) {
       setError(errorText(i18n, e));
     }
+  }
+
+  async function markSeen() {
+    await api(`/api/teams/${teamId}/visit`, { method: "POST", body: JSON.stringify({ markSeen: true }) }).catch(() => undefined);
+    load();
   }
 
   if (error && !dash) return <p className="text-rose-400">{error}</p>;
@@ -120,6 +137,9 @@ function DashboardInner({ teamId }: { teamId: string }) {
             {dash.team.name} <span className="text-sm font-normal text-slate-400">{dash.team.platform}</span>
           </h1>
           {lastSync && <p className="text-xs text-slate-500">{t("dash.lastSync", { when: i18n.dateTime(lastSync) })}</p>}
+          <p className="text-xs text-slate-500">
+            {dash.autoSync.enabled ? t("dash.autoSync", { n: dash.autoSync.intervalMinutes }) : t("dash.autoSyncOff")}
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select className="input" value={n} onChange={(e) => setN(Number(e.target.value))}>
@@ -129,7 +149,7 @@ function DashboardInner({ teamId }: { teamId: string }) {
               </option>
             ))}
           </select>
-          <button className="btn" onClick={startSync} disabled={!!running}>
+          <button className="btn-ghost" onClick={startSync} disabled={!!running}>
             {running
               ? job!.status === "queued"
                 ? t("dash.syncQueued")
@@ -144,7 +164,7 @@ function DashboardInner({ teamId }: { teamId: string }) {
           <div className="h-1.5 overflow-hidden rounded bg-white/10">
             <div className="h-full bg-sky-500 transition-all" style={{ width: `${job!.totalSteps ? (100 * job!.doneSteps) / job!.totalSteps : 3}%` }} />
           </div>
-          <p className="mt-1 text-xs text-slate-500">{t("dash.syncHint")}</p>
+          <p className="mt-1 text-xs text-slate-500">{job!.trigger === "auto" ? t("dash.autoRunning") : t("dash.syncHint")}</p>
         </div>
       )}
       {job?.status === "error" && (
@@ -154,6 +174,14 @@ function DashboardInner({ teamId }: { teamId: string }) {
       )}
       {error && <p className="text-sm text-rose-400">{error}</p>}
       {!hasData && !running && <p className="card text-slate-300">{t("dash.neverSynced")}</p>}
+
+      {hasData && (
+        <WhatsNewPanel
+          data={dash.whatsNew}
+          onMarkSeen={markSeen}
+          onSelectPlayer={(pid) => setSelected(Math.max(0, dash.players.findIndex((p) => p.id === pid)))}
+        />
+      )}
 
       <section className="card overflow-x-auto">
         <h2 className="mb-2 font-semibold">{t("dash.overview")}</h2>

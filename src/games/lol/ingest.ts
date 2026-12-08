@@ -7,6 +7,8 @@ import { getAccountByRiotId, getMatch, getMatchIds, getTimeline } from "./riot/c
 import { mapMatch, mapParticipant, mapTimeline } from "./mapping";
 
 export const GAME_ID = "lol";
+/** Synthetic demo players (scripts/demo-fixture.ts); never sent to the Riot API. */
+export const FIXTURE_PREFIX = "fixture-";
 
 export async function resolveRiotId(platform: string, riotId: string) {
   const parsed = parseRiotId(riotId);

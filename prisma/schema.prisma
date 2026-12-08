@@ -29,6 +29,10 @@ model Team {
   poolMinGames   Int          @default(10)
   poolMinWinRate Float        @default(0.5)
   poolDays       Int          @default(30)
+  /// Coach's latest dashboard visit; a gap > 30 min starts a new visit.
+  lastVisitAt    DateTime?
+  /// Baseline for "what's new since last visit" (end of the previous visit or "mark as seen").
+  seenAt         DateTime?
   createdAt      DateTime     @default(now())
   members        TeamMember[]
   goals          Goal[]
@@ -46,6 +50,8 @@ model Player {
   displayName  String
   platform     String
   lastSyncedAt DateTime?
+  /// Last account-v1 by-puuid lookup (Riot ID rename refresh).
+  nameCheckedAt DateTime?
   createdAt    DateTime           @default(now())
   memberships  TeamMember[]
   stats        PlayerMatchStats[]
@@ -176,6 +182,8 @@ model SyncJob {
   team       Team      @relation(fields: [teamId], references: [id], onDelete: Cascade)
   status     String // queued | running | done | error
   matchCount Int
+  /// "manual" (coach pressed sync now) | "auto" (scheduler)
+  trigger    String    @default("manual")
   totalSteps Int       @default(0)
   doneSteps  Int       @default(0)
   message    String?

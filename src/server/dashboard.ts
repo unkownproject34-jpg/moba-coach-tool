@@ -4,6 +4,7 @@ import "server-only";
 import { db } from "./db";
 import { analysisConfig } from "@/core/config";
 import { championPool, earlyGame, formTracking, goalProgress, summarize, weekStart } from "@/core/analytics";
+import { playerWhatsNew, type PlayerWhatsNew } from "@/core/analytics/whatsNew";
 import type { GoalMetric, PlayerGame, Role } from "@/core/types";
 import { COUNTED_QUEUES } from "@/games/lol/routing";
 
@@ -12,7 +13,7 @@ export async function loadPlayerGames(playerId: string): Promise<PlayerGame[]> {
   const rows = await db.playerMatchStats.findMany({
     where: { playerId, match: { isRemake: false, queueId: { in: COUNTED_QUEUES } } },
     include: {
-      match: { select: { id: true, externalId: true, startedAt: true, durationSec: true, timelineFetched: true } },
+      match: { select: { id: true, externalId: true, startedAt: true, durationSec: true, timelineFetched: true, createdAt: true } },
       lol: { select: { visionScore: true } },
     },
     orderBy: { match: { startedAt: "desc" } },
@@ -46,6 +47,7 @@ export async function loadPlayerGames(playerId: string): Promise<PlayerGame[]> {
     cs: r.cs,
     visionScore: r.lol?.visionScore ?? null,
     deathsTimeline: r.match.timelineFetched ? (deathsByKey.get(`${r.match.id}:${r.participantNo}`) ?? []) : null,
+    storedAt: r.match.createdAt,
   }));
 }
 
@@ -62,10 +64,40 @@ export async function buildDashboard(teamId: string, opts: { matchCount: number;
   const thresholds = { minGames: team.poolMinGames, minWinRate: team.poolMinWinRate, days: team.poolDays };
   const cutoffMin = analysisConfig.early.cutoffMinutes;
 
+  // "What's new since last visit": baseline = team.seenAt (moved by POST /api/teams/[id]/visit)
+  const wn = analysisConfig.whatsNew;
+  const since = team.seenAt ?? new Date(now.getTime() - wn.firstVisitDays * 86_400_000);
+  const currentWs = weekStart(now, analysisConfig.weekUtcOffsetMinutes);
+  const currentGoals =
+    currentWs.getTime() === ws.getTime()
+      ? goals
+      : await db.goal.findMany({ where: { teamId, weekStart: currentWs }, orderBy: { createdAt: "asc" } });
+  const whatsNewCfg = {
+    form: analysisConfig.form,
+    earlyCutoffMinutes: cutoffMin,
+    newChampionLookbackDays: wn.newChampionLookbackDays,
+    lateSyncGraceDays: wn.lateSyncGraceDays,
+    earlySpike: wn.earlySpike,
+  };
+  const whatsNew: { playerId: string; displayName: string; goals: { id: string; metric: GoalMetric; characterKey: string | null; target: number }[]; news: PlayerWhatsNew }[] = [];
+
   const players = [];
   for (const m of team.members) {
     const all = await loadPlayerGames(m.player.id);
     const lastN = all.slice(0, opts.matchCount);
+    const myGoals = currentGoals.filter((goal) => goal.playerId === m.player.id);
+    whatsNew.push({
+      playerId: m.player.id,
+      displayName: m.player.displayName,
+      goals: myGoals.map((goal) => ({ id: goal.id, metric: goal.metric as GoalMetric, characterKey: goal.characterKey, target: goal.target })),
+      news: playerWhatsNew(
+        all,
+        myGoals.map((goal) => ({ id: goal.id, metric: goal.metric as GoalMetric, characterKey: goal.characterKey, target: goal.target, weekStart: currentWs })),
+        since,
+        now,
+        whatsNewCfg,
+      ),
+    });
     players.push({
       id: m.player.id,
       displayName: m.player.displayName,
@@ -120,6 +152,8 @@ export async function buildDashboard(teamId: string, opts: { matchCount: number;
     weekStart: ws,
     generatedAt: now,
     config: { form: analysisConfig.form, earlyCutoffMinutes: cutoffMin },
+    whatsNew: { since, players: whatsNew },
+    autoSync: { enabled: analysisConfig.autoSync.enabled, intervalMinutes: analysisConfig.autoSync.intervalMinutes },
     players,
   };
 }

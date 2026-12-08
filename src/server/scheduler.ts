@@ -1,0 +1,53 @@
+import "server-only";
+// Automatic soloQ monitoring: every tick, queue an incremental sync for each team that is due.
+// Runs in-process (started from src/instrumentation.ts) — fine for a long-lived Node server.
+// To move to a real worker/queue later, call `runSchedulerTick()` from a cron/queue consumer instead;
+// the rules are pure (src/core/schedule.ts) and jobs are rows in SyncJob.
+
+import { db } from "./db";
+import { isRiotAuthBlocked, latestJob, startSync } from "./sync";
+import { hasApiKey } from "@/games/lol/riot/client";
+import { analysisConfig } from "@/core/config";
+import { isSyncDue } from "@/core/schedule";
+import { FIXTURE_PREFIX } from "@/games/lol/ingest";
+
+const g = globalThis as unknown as { __schedulerTimer?: ReturnType<typeof setInterval>; __schedulerBusy?: boolean };
+
+/** One scheduling pass. Returns the ids of teams that got a sync queued. */
+export async function runSchedulerTick(now = new Date()): Promise<string[]> {
+  if (!hasApiKey() || isRiotAuthBlocked()) return [];
+  const intervalMs = analysisConfig.autoSync.intervalMinutes * 60_000;
+  // Demo fixture players (externalId "fixture-*", scripts/demo-fixture.ts) are synthetic: never sent to Riot.
+  const teams = await db.team.findMany({
+    select: { id: true, _count: { select: { members: { where: { player: { NOT: { externalId: { startsWith: FIXTURE_PREFIX } } } } } } } },
+  });
+  const queued: string[] = [];
+  for (const t of teams) {
+    const lastJob = await latestJob(t.id);
+    if (!isSyncDue({ memberCount: t._count.members, lastJob }, now, intervalMs)) continue;
+    // Incremental: match ids are listed, then only unseen matches/timelines are fetched.
+    await startSync(t.id, analysisConfig.defaultMatchCount, "auto");
+    queued.push(t.id);
+  }
+  return queued;
+}
+
+export function startScheduler() {
+  if (!analysisConfig.autoSync.enabled || g.__schedulerTimer) return;
+  const tick = async () => {
+    if (g.__schedulerBusy) return;
+    g.__schedulerBusy = true;
+    try {
+      const queued = await runSchedulerTick();
+      if (queued.length) console.log(`[scheduler] queued auto sync for ${queued.length} team(s)`);
+    } catch (e) {
+      console.error("[scheduler] tick failed:", e instanceof Error ? e.message : e);
+    } finally {
+      g.__schedulerBusy = false;
+    }
+  };
+  g.__schedulerTimer = setInterval(tick, analysisConfig.autoSync.tickSeconds * 1000);
+  g.__schedulerTimer.unref?.();
+  setTimeout(tick, 10_000).unref?.();
+  console.log(`[scheduler] automatic sync every ${analysisConfig.autoSync.intervalMinutes} min`);
+}

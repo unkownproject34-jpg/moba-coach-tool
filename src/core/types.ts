@@ -19,6 +19,8 @@ export interface PlayerGame {
   visionScore: number | null;
   /** Deaths with timestamps; null when no timeline data is available. */
   deathsTimeline: DeathEvent[] | null;
+  /** When our sync stored the game (for "what's new"); falls back to startedAt. */
+  storedAt?: Date;
 }
 
 export interface DeathEvent {

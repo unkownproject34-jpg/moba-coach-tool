@@ -22,6 +22,28 @@ export const analysisConfig = {
   /** Team local time for weekly goals. Turkey: UTC+3, no DST. */
   weekUtcOffsetMinutes: Number(process.env.WEEK_UTC_OFFSET_MINUTES ?? 180),
 
+  /** Scheduled soloQ monitoring (see src/server/scheduler.ts). */
+  autoSync: {
+    enabled: process.env.AUTO_SYNC !== "off",
+    intervalMinutes: Math.max(5, Number(process.env.AUTO_SYNC_INTERVAL_MINUTES) || 30),
+    tickSeconds: 60,
+    /** Riot ID refresh via account-v1 by-puuid at most this often per player. */
+    nameRefreshHours: 12,
+  },
+
+  /** "What's new since last visit". */
+  whatsNew: {
+    /** A dashboard load after this long without one starts a new visit. */
+    visitGapMinutes: 30,
+    /** First visit ever: show the last N days. */
+    firstVisitDays: 7,
+    /** A champion is "new" when not played in this many days before the last visit. */
+    newChampionLookbackDays: 30,
+    /** Games played more than this long before the visit but synced after it are history, not news. */
+    lateSyncGraceDays: 2,
+    earlySpike: { minNewGames: 2, minBaselineGames: 5, ratio: 1.5, minDiff: 0.75, baselineDays: 30 },
+  },
+
   /** Ignore games shorter than this (remakes). */
   minGameDurationSec: 300,
 };
