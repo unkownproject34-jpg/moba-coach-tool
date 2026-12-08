@@ -33,6 +33,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </div>
           </header>
           <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">{children}</main>
+          <footer className="border-t border-white/10 px-4 py-4 text-xs text-slate-500 print:hidden">
+            <div className="mx-auto flex max-w-7xl gap-4">
+              <Link href="/privacy" className="hover:text-slate-300">{tr.legal.footer.privacy}</Link>
+              <Link href="/terms" className="hover:text-slate-300">{tr.legal.footer.terms}</Link>
+            </div>
+          </footer>
         </I18nProvider>
       </body>
     </html>

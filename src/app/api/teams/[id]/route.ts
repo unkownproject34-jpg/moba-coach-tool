@@ -4,6 +4,7 @@ import { db } from "@/server/db";
 import { buildDashboard } from "@/server/dashboard";
 import { handleError, jsonError } from "@/server/http";
 import { analysisConfig } from "@/core/config";
+import { isValidTimeZone } from "@/core/time";
 
 export async function GET(req: Request, ctx: RouteContext<"/api/teams/[id]">) {
   await connection();
@@ -39,7 +40,11 @@ export async function PATCH(req: Request, ctx: RouteContext<"/api/teams/[id]">) 
   const g = await guardTeam(req, id, "edit");
   if (!g.ok) return g.response;
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-  const data: { poolMinGames?: number; poolMinWinRate?: number; poolDays?: number; name?: string } = {};
+  const data: { poolMinGames?: number; poolMinWinRate?: number; poolDays?: number; name?: string; timezone?: string } = {};
+  if (body.timezone !== undefined) {
+    if (!isValidTimeZone(body.timezone)) return jsonError("BAD_TIMEZONE", 400);
+    data.timezone = body.timezone;
+  }
   if (typeof body.poolMinGames === "number" && body.poolMinGames >= 1 && body.poolMinGames <= 100)
     data.poolMinGames = Math.round(body.poolMinGames);
   if (typeof body.poolMinWinRate === "number" && body.poolMinWinRate >= 0 && body.poolMinWinRate <= 1)

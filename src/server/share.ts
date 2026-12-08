@@ -6,7 +6,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { db } from "./db";
 import { loadPlayerGames, isOffRole } from "./dashboard";
 import { analysisConfig } from "@/core/config";
-import { championPool, earlyGame, formTracking, goalProgress, summarize, weekStart } from "@/core/analytics";
+import { championPool, earlyGame, formTracking, goalProgress, summarize } from "@/core/analytics";
+import { teamWeekStart } from "@/core/time";
 import type { GoalMetric } from "@/core/types";
 
 export const SHARE_KINDS = ["PLAYER", "SAVED_COMP", "REPORT"] as const;
@@ -53,7 +54,7 @@ export async function resolveShare(token: string) {
 
 /** Player view: stats across all accounts (main-role games by default), pool, form, early game, current goals. */
 export async function buildPlayerShare(teamId: string, playerId: string, now = new Date()) {
-  const team = await db.team.findUnique({ where: { id: teamId }, select: { name: true, poolMinGames: true, poolMinWinRate: true, poolDays: true, goals: true } });
+  const team = await db.team.findUnique({ where: { id: teamId }, select: { name: true, timezone: true, poolMinGames: true, poolMinWinRate: true, poolDays: true, goals: true } });
   const member = await db.teamMember.findUnique({
     where: { teamId_playerId: { teamId, playerId } },
     include: { player: { include: { accounts: { orderBy: [{ isMain: "desc" }, { createdAt: "asc" }] } } } },
@@ -63,7 +64,7 @@ export async function buildPlayerShare(teamId: string, playerId: string, now = n
   const scoped = all.filter((g) => !isOffRole(g, member.role));
   const lastN = scoped.slice(0, analysisConfig.defaultMatchCount);
   const cutoff = analysisConfig.early.cutoffMinutes;
-  const ws = weekStart(now, analysisConfig.weekUtcOffsetMinutes);
+  const ws = teamWeekStart(team.timezone, now);
   const goals = team.goals
     .filter((g) => g.playerId === playerId && g.weekStart.getTime() === ws.getTime())
     .map((g) => ({

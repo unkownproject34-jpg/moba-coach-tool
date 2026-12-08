@@ -1,8 +1,7 @@
 import { guardTeam } from "@/server/auth/guard";
 import { db } from "@/server/db";
 import { jsonError, handleError } from "@/server/http";
-import { weekStart } from "@/core/analytics";
-import { analysisConfig } from "@/core/config";
+import { teamWeekStart } from "@/core/time";
 import { GOAL_METRICS, type GoalMetric } from "@/core/types";
 
 export async function POST(req: Request, ctx: RouteContext<"/api/teams/[id]/goals">) {
@@ -23,6 +22,8 @@ export async function POST(req: Request, ctx: RouteContext<"/api/teams/[id]/goal
   const member = await db.teamMember.findFirst({ where: { teamId: id, playerId: b.playerId ?? "" } });
   if (!member) return jsonError("NOT_FOUND", 404);
   const at = b.week ? new Date(b.week) : new Date();
+  const team = await db.team.findUnique({ where: { id: id }, select: { timezone: true } });
+  if (!team) return jsonError("NOT_FOUND", 404);
   try {
     const goal = await db.goal.create({
       data: {
@@ -31,7 +32,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/teams/[id]/goal
         metric: b.metric,
         characterKey: b.metric === "GAMES_ON_CHARACTER" ? b.characterKey!.trim() : null,
         target: b.target,
-        weekStart: weekStart(isNaN(+at) ? new Date() : at, analysisConfig.weekUtcOffsetMinutes),
+        weekStart: teamWeekStart(team.timezone, isNaN(+at) ? new Date() : at),
         note: b.note?.trim() || null,
       },
     });

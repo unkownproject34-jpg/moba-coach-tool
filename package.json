@@ -10,6 +10,7 @@
     "test": "vitest run",
     "db:push": "prisma db push",
     "db:generate": "prisma generate",
+    "worker": "tsx --conditions=react-server scripts/worker.ts",
     "postinstall": "prisma generate",
     "sample-ids": "tsx scripts/sample-ids.ts",
     "check:secrets": "node scripts/check-secrets.mjs",

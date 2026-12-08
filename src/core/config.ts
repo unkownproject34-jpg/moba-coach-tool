@@ -19,9 +19,6 @@ export const analysisConfig = {
 
   early: { cutoffMinutes: 15 },
 
-  /** Team local time for weekly goals. Turkey: UTC+3, no DST. */
-  weekUtcOffsetMinutes: Number(process.env.WEEK_UTC_OFFSET_MINUTES ?? 180),
-
   /** Scheduled soloQ monitoring (see src/server/scheduler.ts). */
   autoSync: {
     enabled: process.env.AUTO_SYNC !== "off",
