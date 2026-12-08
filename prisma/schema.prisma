@@ -33,6 +33,7 @@ model Team {
   members        TeamMember[]
   goals          Goal[]
   syncJobs       SyncJob[]
+  savedComps     SavedComp[]
 }
 
 model Player {
@@ -181,4 +182,49 @@ model SyncJob {
   error      String?
   createdAt  DateTime  @default(now())
   finishedAt DateTime?
+}
+
+/// Per-character attributes for comp analysis (game-agnostic scale 0–3).
+/// source: "seed" (shipped defaults) | "coach" (edited, overrides seed) | "new" (unknown character, needs review)
+model CharacterAttributes {
+  id           String   @id @default(cuid())
+  gameId       String
+  characterKey String // Data Dragon id for LoL, e.g. "MonkeyKing"
+  damageType   String? // AD | AP | MIXED | TRUE
+  rangeType    String? // MELEE | RANGED
+  scaling      String? // EARLY | MID | LATE
+  roles        String   @default("") // CSV of TOP,JUNGLE,MID,BOT,SUPPORT
+  frontline    Int?
+  engage       Int?
+  peel         Int? // disengage / peel
+  poke         Int?
+  waveclear    Int?
+  hardCC       Int?
+  mobility     Int?
+  splitPush    Int?
+  objective    Int?
+  patch        String?
+  source       String
+  needsReview  Boolean  @default(false)
+  /// Original seed values (JSON) so a coach edit can be reset.
+  seedJson     String?
+  updatedAt    DateTime @updatedAt
+
+  @@unique([gameId, characterKey])
+}
+
+/// Saved comps and drafts (Comp Lab / draft board).
+model SavedComp {
+  id        String   @id @default(cuid())
+  teamId    String
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  kind      String // "comp" | "draft"
+  name      String
+  notes     String?
+  tags      String   @default("") // CSV
+  stateJson String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([teamId, kind])
 }
