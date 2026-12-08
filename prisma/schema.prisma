@@ -60,8 +60,28 @@ model Player {
   memberships  TeamMember[]
   stats        PlayerMatchStats[]
   goals        Goal[]
+  /// All accounts of this player (main + alts). externalId/displayName/platform mirror the main account.
+  accounts     PlayerAccount[]
 
   @@unique([gameId, externalId])
+}
+
+/// One game account (Riot PUUID) of a tracked player: main account plus alts, possibly on other platforms.
+model PlayerAccount {
+  id            String    @id @default(cuid())
+  playerId      String
+  player        Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  gameId        String
+  puuid         String
+  displayName   String
+  platform      String
+  isMain        Boolean   @default(false)
+  lastSyncedAt  DateTime?
+  nameCheckedAt DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@unique([gameId, puuid])
+  @@index([playerId])
 }
 
 model TeamMember {

@@ -7,11 +7,16 @@ import { championPool, earlyGame, formTracking, goalProgress, summarize, weekSta
 import { playerWhatsNew, type PlayerWhatsNew } from "@/core/analytics/whatsNew";
 import type { GoalMetric, PlayerGame, Role } from "@/core/types";
 import { COUNTED_QUEUES } from "@/games/lol/routing";
+import { backfillMainAccounts } from "./accounts";
 
-export async function loadPlayerGames(playerId: string): Promise<PlayerGame[]> {
+/** "main": only games in the planned role (off-role games are counted separately). "all": every game. */
+export type RoleScope = "main" | "all";
+
+/** Games of a player across all accounts, or of one account when `puuid` is given. */
+export async function loadPlayerGames(playerId: string, puuid?: string): Promise<PlayerGame[]> {
   const cutoff = analysisConfig.early.cutoffMinutes * 60_000;
   const rows = await db.playerMatchStats.findMany({
-    where: { playerId, match: { isRemake: false, queueId: { in: COUNTED_QUEUES } } },
+    where: { playerId, ...(puuid ? { playerExternalId: puuid } : {}), match: { isRemake: false, queueId: { in: COUNTED_QUEUES } } },
     include: {
       match: { select: { id: true, externalId: true, startedAt: true, durationSec: true, timelineFetched: true, createdAt: true } },
       lol: { select: { visionScore: true } },
@@ -51,13 +56,24 @@ export async function loadPlayerGames(playerId: string): Promise<PlayerGame[]> {
   }));
 }
 
-export async function buildDashboard(teamId: string, opts: { matchCount: number; week?: Date; now?: Date; userId?: string }) {
+/** Off-role = the game's role is known and differs from the planned role (unknown roles stay in "main"). */
+export function isOffRole(game: { role: Role | null }, plannedRole: string | null): boolean {
+  return Boolean(game.role && plannedRole && game.role !== plannedRole);
+}
+
+export async function buildDashboard(
+  teamId: string,
+  opts: { matchCount: number; week?: Date; now?: Date; userId?: string; account?: string; scope?: RoleScope },
+) {
+  const scope: RoleScope = opts.scope ?? "main";
   const now = opts.now ?? new Date();
   const team = await db.team.findUnique({
     where: { id: teamId },
     include: { members: { include: { player: true }, orderBy: { slot: "asc" } } },
   });
   if (!team) return null;
+  // Teams created before accounts existed get their main account row here (idempotent, no Riot calls).
+  await backfillMainAccounts(team.members.map((m) => m.player.id));
 
   const ws = weekStart(opts.week ?? now, analysisConfig.weekUtcOffsetMinutes);
   const goals = await db.goal.findMany({ where: { teamId, weekStart: ws }, orderBy: { createdAt: "asc" } });
@@ -84,7 +100,17 @@ export async function buildDashboard(teamId: string, opts: { matchCount: number;
 
   const players = [];
   for (const m of team.members) {
-    const all = await loadPlayerGames(m.player.id);
+    const accounts = await db.playerAccount.findMany({
+      where: { playerId: m.player.id },
+      orderBy: [{ isMain: "desc" }, { createdAt: "asc" }],
+    });
+    // An account filter that belongs to another player is ignored (shows all accounts).
+    const accountFilter = opts.account && accounts.some((a) => a.puuid === opts.account) ? opts.account : null;
+    const every = await loadPlayerGames(m.player.id, accountFilter ?? undefined);
+    // Champion pool is role-agnostic (all games); summary, form, early game, goals and alerts follow the role scope.
+    const scoped = scope === "main" ? every.filter((g) => !isOffRole(g, m.role)) : every;
+    const offRoleGames = every.length - scoped.length;
+    const all = scoped;
     const lastN = all.slice(0, opts.matchCount);
     const myGoals = currentGoals.filter((goal) => goal.playerId === m.player.id);
     whatsNew.push({
@@ -105,8 +131,18 @@ export async function buildDashboard(teamId: string, opts: { matchCount: number;
       plannedRole: m.role,
       lastSyncedAt: m.player.lastSyncedAt,
       storedGames: all.length,
+      offRoleGames,
+      accountFilter,
+      accounts: accounts.map((a) => ({
+        id: a.id,
+        puuid: a.puuid,
+        displayName: a.displayName,
+        platform: a.platform,
+        isMain: a.isMain,
+        lastSyncedAt: a.lastSyncedAt,
+      })),
       summary: summarize(lastN),
-      pool: championPool(all, thresholds, now),
+      pool: championPool(every, thresholds, now),
       form: formTracking(all, analysisConfig.form, now),
       early: earlyGame(lastN, cutoffMin),
       matches: lastN.map((g) => ({
@@ -150,6 +186,7 @@ export async function buildDashboard(teamId: string, opts: { matchCount: number;
       poolDays: team.poolDays,
     },
     matchCount: opts.matchCount,
+    scope,
     weekStart: ws,
     generatedAt: now,
     config: { form: analysisConfig.form, earlyCutoffMinutes: cutoffMin },

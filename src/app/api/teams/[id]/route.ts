@@ -15,8 +15,17 @@ export async function GET(req: Request, ctx: RouteContext<"/api/teams/[id]">) {
   const matchCount = Math.max(5, Math.min(100, n));
   const weekParam = url.searchParams.get("week");
   const week = weekParam ? new Date(weekParam) : undefined;
+  // account=<puuid> limits to one account (default: all); scope=main|all (default main = planned role only)
+  const account = url.searchParams.get("account") ?? undefined;
+  const scope = url.searchParams.get("scope") === "all" ? "all" : "main";
   try {
-    const dash = await buildDashboard(id, { matchCount, week: week && !isNaN(+week) ? week : undefined, userId: g.value.viewer.userId });
+    const dash = await buildDashboard(id, {
+      matchCount,
+      week: week && !isNaN(+week) ? week : undefined,
+      userId: g.value.viewer.userId,
+      account,
+      scope,
+    });
     if (!dash) return jsonError("NOT_FOUND", 404);
     return Response.json(dash);
   } catch (e) {

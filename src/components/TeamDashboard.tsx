@@ -38,6 +38,8 @@ function DashboardInner({ teamId }: { teamId: string }) {
   const labels = useLabels();
   const [n, setN] = useState<number>(analysisConfig.defaultMatchCount);
   const [week, setWeek] = useState<string | null>(null);
+  const [scope, setScope] = useState<"main" | "all">("main");
+  const [account, setAccount] = useState<string>("all");
   const [dash, setDash] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [job, setJob] = useState<SyncJob | null>(null);
@@ -52,14 +54,15 @@ function DashboardInner({ teamId }: { teamId: string }) {
 
   const load = useCallback(async () => {
     try {
-      const q = new URLSearchParams({ n: String(n) });
+      const q = new URLSearchParams({ n: String(n), scope });
       if (week) q.set("week", week);
+      if (account !== "all") q.set("account", account);
       setDash(await api<Dashboard>(`/api/teams/${teamId}?${q}`));
       setError(null);
     } catch (e) {
       setError(errorText(i18n, e));
     }
-  }, [teamId, n, week, i18n]);
+  }, [teamId, n, week, scope, account, i18n]);
 
   useEffect(() => {
     if (!visited) return;
@@ -142,6 +145,20 @@ function DashboardInner({ teamId }: { teamId: string }) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <select className="input" value={scope} onChange={(e) => setScope(e.target.value as "main" | "all")}>
+            <option value="main">{t("dash.scopeMain")}</option>
+            <option value="all">{t("dash.scopeAll")}</option>
+          </select>
+          <select className="input" value={account} onChange={(e) => setAccount(e.target.value)}>
+            <option value="all">{t("dash.accountAll")}</option>
+            {dash.players.flatMap((p) =>
+              p.accounts.map((a) => (
+                <option key={a.puuid} value={a.puuid}>
+                  {p.displayName} · {a.displayName}
+                </option>
+              )),
+            )}
+          </select>
           <select className="input" value={n} onChange={(e) => setN(Number(e.target.value))}>
             {analysisConfig.matchCountOptions.map((o) => (
               <option key={o} value={o}>
@@ -206,7 +223,13 @@ function DashboardInner({ teamId }: { teamId: string }) {
                 className={`cursor-pointer border-t border-white/5 hover:bg-white/5 ${i === selected ? "bg-sky-500/10" : ""}`}
                 onClick={() => setSelected(i)}
               >
-                <td className="td font-medium">{p.displayName}</td>
+                <td className="td font-medium">
+                  {p.displayName}
+                  <div className="text-xs font-normal text-slate-500">
+                    {t("dash.accounts")}: {p.accounts.length}
+                    {scope === "main" && p.offRoleGames > 0 ? ` · ${t("dash.offRole")}: ${p.offRoleGames}` : ""}
+                  </div>
+                </td>
                 <td className="td text-slate-400">{labels.role(p.plannedRole)}</td>
                 <td className="td">{p.summary.games}</td>
                 <td className={`td ${winRateClass(p.summary.winRate)}`}>{i18n.pct(p.summary.winRate)}</td>

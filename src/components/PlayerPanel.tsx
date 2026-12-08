@@ -5,6 +5,7 @@ import { useI18n } from "@/i18n";
 import type { Dashboard, DashboardPlayer } from "@/server/dashboard";
 import { GOAL_METRICS, type GoalMetric } from "@/core/types";
 import { api, Champion, errorText, Stat, useChampionList, useChampionName, useLabels, winRateClass } from "./shared";
+import { AccountsPanel } from "./AccountsPanel";
 
 const DAY = 86_400_000;
 
@@ -28,6 +29,7 @@ export function PlayerPanel({
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
+      <AccountsPanel teamId={teamId} player={p} defaultPlatform={dash.team.platform} scope={dash.scope} onChanged={onChanged} />
       {/* Summary */}
       <section className="card lg:col-span-2">
         <h2 className="mb-3 font-semibold">

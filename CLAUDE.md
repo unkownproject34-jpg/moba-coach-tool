@@ -191,5 +191,14 @@ scripts/                      dev helpers (e.g. find sample Riot IDs via the API
   `socialProviders` as an empty object and notifications go through a channel abstraction
   (Part C), so Discord can be added later as another login provider and notification channel
   without a data migration.
-- Parts B–F: not started (B multi-account, C notifications & weekly report, D player view link,
+- **Part B (multiple accounts per player): done.** `PlayerAccount` (puuid, platform, isMain) belongs to a
+  `Player`; `Player.externalId/displayName/platform` still mirror the main account. Stats stay linked
+  to the player and keep the account PUUID, so analytics aggregate across accounts automatically and
+  `?account=<puuid>` filters one account. Alts are added by Riot ID (`POST .../players/[playerId]/accounts`,
+  409 if the account already belongs to someone); the main account cannot be removed. Syncs walk every
+  account on its own platform; match fetches use the platform from the match id prefix.
+  Off-role rule: a game is off-role when its role is known and differs from the planned role; default
+  scope `main` leaves those out of summary, form, early game, goals and alerts; the champion pool
+  always uses all games. Main accounts are backfilled on team create, sync and dashboard load.
+- Parts C–F: not started (C notifications & weekly report, D player view link,
   E Postgres/worker/timezone/privacy/deploy docs, F tests & docs).
