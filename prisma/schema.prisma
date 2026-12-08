@@ -42,6 +42,8 @@ model Team {
   goals          Goal[]
   /// Days without a game before a player is flagged inactive.
   inactiveDays   Int          @default(3)
+  /// IANA time zone for weekly goals, weekly reports and "per local day" rules.
+  timezone       String       @default("Europe/Istanbul")
   notifications  Notification[]
   notificationPrefs NotificationPref[]
   weeklyReports  WeeklyReport[]

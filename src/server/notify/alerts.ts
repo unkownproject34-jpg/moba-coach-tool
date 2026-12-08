@@ -6,7 +6,7 @@ import { db } from "../db";
 import { loadPlayerGames } from "../dashboard";
 import { channels } from "./channels";
 import { analysisConfig } from "@/core/config";
-import { weekStart } from "@/core/analytics";
+import { teamWeekStart, utcOffsetMinutes } from "@/core/time";
 import { playerWhatsNew } from "@/core/analytics/whatsNew";
 import { enabledKinds, isInactive, localDayKey, type AlertPayload } from "@/core/notify/rules";
 import type { GoalMetric } from "@/core/types";
@@ -62,7 +62,7 @@ const whatsNewCfg = () => ({
 export async function generateSyncAlerts(teamId: string, since: Date, now = new Date()) {
   const t = await trackedMembers(teamId);
   if (!t) return;
-  const cur = weekStart(now, analysisConfig.weekUtcOffsetMinutes);
+  const cur = teamWeekStart(t.team.timezone, now);
   const sinceKey = since.toISOString();
   const payloads: AlertPayload[] = [];
   for (const m of t.members) {
@@ -100,7 +100,7 @@ export async function generateSyncAlerts(teamId: string, since: Date, now = new 
 export async function checkInactive(teamId: string, now = new Date()) {
   const t = await trackedMembers(teamId);
   if (!t) return;
-  const day = localDayKey(now, analysisConfig.weekUtcOffsetMinutes);
+  const day = localDayKey(now, utcOffsetMinutes(t.team.timezone, now));
   const payloads: AlertPayload[] = [];
   for (const m of t.members) {
     const games = await loadPlayerGames(m.player.id);

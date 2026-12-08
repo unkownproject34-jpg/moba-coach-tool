@@ -157,7 +157,7 @@ scripts/                      dev helpers (e.g. find sample Riot IDs via the API
 - Sync runs as an in-process background job (`SyncJob` table + polling) because dev-key limits (20/1s, 100/2min) make a 5×50 first sync take ~10 min. Limits configurable via `RIOT_RATE_LIMITS`.
 - "Previous 30 days" for form = days 7–37 ago (the 30 days before the last 7). Drop warning when last-7 has ≥3 games, baseline ≥5, and WR drops ≥15 pp, or KDA drops ≥25%, or CS/min drops ≥10%.
 - Early game = deaths with timestamp < 15:00; buckets per minute; solo death = no assisting participants.
-- Weekly goals: week starts Monday 00:00 (Europe/Istanbul assumed = UTC+3, no DST); metrics: games total, games on champion, wins total, avg CS/min (min), avg vision (min), avg deaths <15 (max).
+- Weekly goals: week starts Monday 00:00 in the team's time zone (`Team.timezone`, IANA name, default Europe/Istanbul; DST-aware via `src/core/time.ts`); metrics: games total, games on champion, wins total, avg CS/min (min), avg vision (min), avg deaths <15 (max).
 - i18n is a tiny in-house dictionary + `t()` (no library) — locale fixed to `tr` for now, `en` dictionary kept in sync by a test.
 - Pool thresholds stored per team (`Team.poolMinGames`, `poolMinWinRate`, `poolDays`), editable on the dashboard.
 - Sample Riot IDs for testing are discovered through the API itself (TR1 challenger league → account-v1 by-puuid), never hardcoded from websites.
@@ -207,7 +207,7 @@ scripts/                      dev helpers (e.g. find sample Riot IDs via the API
   switched off per team (`NotificationPref`, default on); inactivity threshold per team (`Team.inactiveDays`,
   default 3). Notifications store a message key + vars and are translated when shown. Weekly report: stored
   once per team and week (`WeeklyReport`), built on Monday 10:00 team time for the week before (scheduler tick,
-  team offset = `WEEK_UTC_OFFSET_MINUTES`, per-team timezone comes in Part E). Optional Claude summary with
+  team's time zone). Optional Claude summary with
   `claude-haiku-5-5` (anonymised: "Oyuncu 1…", numbers only), template text otherwise. Teams younger than the
   reported week get no report.
 - **Part D (player view & share links): done.** Read-only public views of a player (main-role games, no PUUIDs),
@@ -215,4 +215,10 @@ scripts/                      dev helpers (e.g. find sample Riot IDs via the API
   only the sha256 hash is stored, links are revocable, `/share/[token]` is noindex and the API is `no-store`.
   Player links need a coach-confirmed consent checkbox. **Open decision:** this is NOT the Riot RSO player opt-in
   that CLAUDE.md requires for public display of player data, so public player links must stay off until RSO is in place.
-- Parts E–F: not started (E Postgres/worker/timezone/privacy/deploy docs, F tests & docs).
+- **Part E (deploy readiness): partly done, Postgres deferred.** Done: per-team time zone (`Team.timezone`, set in the
+  dashboard settings or `PATCH /api/teams/[id]`; goals, reports, alerts and Monday 10:00 timing use it); standalone
+  worker `npm run worker` (`EMBEDDED_SCHEDULER=off` on the web process to avoid double sync); privacy and terms pages
+  (drafts with `[bracketed]` fields for the operator to complete and a lawyer to review); `docs/deploy.md` with every
+  env var. **Not done:** Postgres (no Postgres server was available to test migrations; schema still SQLite, `db push`);
+  dropping `Team.lastVisitAt`/`seenAt` (data-loss step, needs explicit consent). Nothing deployed.
+- Part F: not started (tests for auth on every route, login rate limit, multi-account aggregation, README, screenshots, CLAUDE.md cleanup).

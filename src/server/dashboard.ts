@@ -3,7 +3,8 @@ import "server-only";
 
 import { db } from "./db";
 import { analysisConfig } from "@/core/config";
-import { championPool, earlyGame, formTracking, goalProgress, summarize, weekStart } from "@/core/analytics";
+import { championPool, earlyGame, formTracking, goalProgress, summarize } from "@/core/analytics";
+import { teamWeekStart } from "@/core/time";
 import { playerWhatsNew, type PlayerWhatsNew } from "@/core/analytics/whatsNew";
 import type { GoalMetric, PlayerGame, Role } from "@/core/types";
 import { COUNTED_QUEUES } from "@/games/lol/routing";
@@ -75,7 +76,7 @@ export async function buildDashboard(
   // Teams created before accounts existed get their main account row here (idempotent, no Riot calls).
   await backfillMainAccounts(team.members.map((m) => m.player.id));
 
-  const ws = weekStart(opts.week ?? now, analysisConfig.weekUtcOffsetMinutes);
+  const ws = teamWeekStart(team.timezone, opts.week ?? now);
   const goals = await db.goal.findMany({ where: { teamId, weekStart: ws }, orderBy: { createdAt: "asc" } });
   const thresholds = { minGames: team.poolMinGames, minWinRate: team.poolMinWinRate, days: team.poolDays };
   const cutoffMin = analysisConfig.early.cutoffMinutes;
@@ -84,7 +85,7 @@ export async function buildDashboard(
   const wn = analysisConfig.whatsNew;
   const view = opts.userId ? await db.userTeamView.findUnique({ where: { userId_teamId: { userId: opts.userId, teamId } } }) : null;
   const since = view?.seenAt ?? new Date(now.getTime() - wn.firstVisitDays * 86_400_000);
-  const currentWs = weekStart(now, analysisConfig.weekUtcOffsetMinutes);
+  const currentWs = teamWeekStart(team.timezone, now);
   const currentGoals =
     currentWs.getTime() === ws.getTime()
       ? goals
@@ -181,6 +182,7 @@ export async function buildDashboard(
       id: team.id,
       name: team.name,
       platform: team.platform,
+      timezone: team.timezone,
       poolMinGames: team.poolMinGames,
       poolMinWinRate: team.poolMinWinRate,
       poolDays: team.poolDays,

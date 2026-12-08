@@ -5,7 +5,7 @@ import { db } from "./db";
 import { loadPlayerGames } from "./dashboard";
 import { summarizeReport } from "./notify/summary";
 import { analysisConfig } from "@/core/config";
-import { weekStart } from "@/core/analytics";
+import { teamWeekStart, utcOffsetMinutes } from "@/core/time";
 import { buildWeeklyReport, reportDue, type WeeklyReportData } from "@/core/report/weekly";
 import { FIXTURE_PREFIX } from "@/games/lol/ingest";
 import type { GoalMetric } from "@/core/types";
@@ -52,13 +52,14 @@ export async function buildAndStoreReport(teamId: string, week: Date) {
   }
 }
 
-/** Scheduler hook: stores the report for last week once it is Monday 10:00 or later (team local time). */
+/** Scheduler hook: stores last week's report for each team once it is Monday 10:00 or later in the team's time zone. */
 export async function runWeeklyReports(now = new Date()) {
-  const week = reportDue(now, analysisConfig.weekUtcOffsetMinutes, (at) => weekStart(at, analysisConfig.weekUtcOffsetMinutes));
-  if (!week) return [];
-  const teams = await db.team.findMany({ select: { id: true } });
+  const teams = await db.team.findMany({ select: { id: true, timezone: true } });
   const made: string[] = [];
   for (const t of teams) {
+    const tz = t.timezone;
+    const week = reportDue(now, utcOffsetMinutes(tz, now), (at) => teamWeekStart(tz, at));
+    if (!week) continue;
     const r = await buildAndStoreReport(t.id, week);
     if (r) made.push(t.id);
   }

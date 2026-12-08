@@ -285,13 +285,14 @@ function PoolSettings({ dash, onSaved }: { dash: Dashboard; onSaved: () => void 
   const [g, setG] = useState(dash.team.poolMinGames);
   const [wr, setWr] = useState(Math.round(dash.team.poolMinWinRate * 100));
   const [days, setDays] = useState(dash.team.poolDays);
+  const [tz, setTz] = useState(dash.team.timezone);
   const [saving, setSaving] = useState(false);
   async function save(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
     await api(`/api/teams/${dash.team.id}`, {
       method: "PATCH",
-      body: JSON.stringify({ poolMinGames: g, poolMinWinRate: wr / 100, poolDays: days }),
+      body: JSON.stringify({ poolMinGames: g, poolMinWinRate: wr / 100, poolDays: days, timezone: tz }),
     }).catch(() => undefined);
     setSaving(false);
     onSaved();
@@ -310,6 +311,15 @@ function PoolSettings({ dash, onSaved }: { dash: Dashboard; onSaved: () => void 
       <label className="flex items-center gap-1">
         {t("dash.poolDays")}
         <input className="input w-16" type="number" min={1} max={365} value={days} onChange={(e) => setDays(Number(e.target.value))} />
+      </label>
+      <label className="flex items-center gap-1">
+        {t("dash.timezone")}
+        <input className="input w-44" list="tz-options" value={tz} onChange={(e) => setTz(e.target.value)} />
+        <datalist id="tz-options">
+          {(typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [tz]).map((z) => (
+            <option key={z} value={z} />
+          ))}
+        </datalist>
       </label>
       <button className="btn-ghost" disabled={saving}>
         {t("dash.save")}

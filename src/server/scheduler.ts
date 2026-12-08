@@ -47,21 +47,28 @@ export async function runSchedulerTick(now = new Date()): Promise<string[]> {
   return queued;
 }
 
+/** Sync scheduling + notifications in one pass. Never overlaps with itself (per process). */
+export async function runTick(now = new Date()): Promise<void> {
+  if (g.__schedulerBusy) return;
+  g.__schedulerBusy = true;
+  try {
+    const queued = await runSchedulerTick(now);
+    if (queued.length) console.log(`[scheduler] queued auto sync for ${queued.length} team(s)`);
+    await runNotificationTick(now);
+  } catch (e) {
+    console.error("[scheduler] tick failed:", e instanceof Error ? e.message : e);
+  } finally {
+    g.__schedulerBusy = false;
+  }
+}
+
+/**
+ * Starts the in-process scheduler (dev and single-process deploys). Set EMBEDDED_SCHEDULER=off when a
+ * separate worker process runs `npm run worker`, so the same work is not done twice.
+ */
 export function startScheduler() {
-  if (!analysisConfig.autoSync.enabled || g.__schedulerTimer) return;
-  const tick = async () => {
-    if (g.__schedulerBusy) return;
-    g.__schedulerBusy = true;
-    try {
-      const queued = await runSchedulerTick();
-      if (queued.length) console.log(`[scheduler] queued auto sync for ${queued.length} team(s)`);
-      await runNotificationTick();
-    } catch (e) {
-      console.error("[scheduler] tick failed:", e instanceof Error ? e.message : e);
-    } finally {
-      g.__schedulerBusy = false;
-    }
-  };
+  if (!analysisConfig.autoSync.enabled || process.env.EMBEDDED_SCHEDULER === "off" || g.__schedulerTimer) return;
+  const tick = () => runTick();
   g.__schedulerTimer = setInterval(tick, analysisConfig.autoSync.tickSeconds * 1000);
   g.__schedulerTimer.unref?.();
   setTimeout(tick, 10_000).unref?.();
