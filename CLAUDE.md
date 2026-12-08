@@ -73,6 +73,18 @@ Phase 4 needs a LoL slang glossary per language.
 - Weekly goals assume UTC+3; make the timezone per team before other regions.
 - Champion attribute edits (`/api/champions/[key]`) are global, not per team; scope them to an org/team before multi-tenant use.
 
+## Core principle: continuous soloQ monitoring of our own players (owner's requirement)
+
+- The player side of the product is ONE thing: automatically keep checking our team's players'
+  soloQ games and analyze what they are doing. Nothing else on the player side.
+- Riot IDs are entered ONCE when a player is added to the team. After that the coach never types
+  them again: players are tracked by PUUID (stable across Riot ID renames; refresh the display
+  name via account-v1 by-puuid during syncs).
+- Syncing is automatic and scheduled (worker), not a button the coach has to press. A manual
+  "sync now" may exist as an extra, never as the main flow.
+- The dashboard opens on "what's new since last visit": new games, form changes, new champions
+  being practiced, goal progress, early-death spikes.
+
 ## Phase 1 scope
 
 Coach enters 5 Riot IDs (GameName#TAG); dashboard shows per player:
