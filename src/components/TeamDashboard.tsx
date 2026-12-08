@@ -11,6 +11,7 @@ import { PlayerPanel } from "./PlayerPanel";
 import { TeamNav } from "./comp/common";
 import { WhatsNewPanel } from "./WhatsNewPanel";
 import { AlertSettings } from "./AlertSettings";
+import { ShareManager } from "./ShareManager";
 
 interface SyncJob {
   id: string;
@@ -255,6 +256,7 @@ function DashboardInner({ teamId }: { teamId: string }) {
 
       <PoolSettings dash={dash} onSaved={load} />
       <AlertSettings teamId={teamId} />
+      <ShareManager teamId={teamId} />
 
       <div className="flex flex-wrap gap-2">
         {dash.players.map((p, i) => (

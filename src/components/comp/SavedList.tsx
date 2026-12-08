@@ -1,5 +1,6 @@
 "use client";
 
+import { ShareButton } from "@/components/ShareButton";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -99,6 +100,7 @@ function SavedInner({ teamId }: { teamId: string }) {
               <button className="btn-ghost" onClick={() => duplicate(r.id)}>
                 {t("saved.duplicate")}
               </button>
+              <ShareButton teamId={teamId} kind="SAVED_COMP" targetId={r.id} />
               <button className="btn-ghost text-rose-300" onClick={() => remove(r)}>
                 {t("saved.remove")}
               </button>

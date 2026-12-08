@@ -210,5 +210,9 @@ scripts/                      dev helpers (e.g. find sample Riot IDs via the API
   team offset = `WEEK_UTC_OFFSET_MINUTES`, per-team timezone comes in Part E). Optional Claude summary with
   `claude-haiku-5-5` (anonymised: "Oyuncu 1…", numbers only), template text otherwise. Teams younger than the
   reported week get no report.
-- Parts D–F: not started (D player view link,
-  E Postgres/worker/timezone/privacy/deploy docs, F tests & docs).
+- **Part D (player view & share links): done.** Read-only public views of a player (main-role games, no PUUIDs),
+  saved comps and weekly reports via `ShareLink` (kind PLAYER|SAVED_COMP|REPORT). Tokens are 256-bit random,
+  only the sha256 hash is stored, links are revocable, `/share/[token]` is noindex and the API is `no-store`.
+  Player links need a coach-confirmed consent checkbox. **Open decision:** this is NOT the Riot RSO player opt-in
+  that CLAUDE.md requires for public display of player data, so public player links must stay off until RSO is in place.
+- Parts E–F: not started (E Postgres/worker/timezone/privacy/deploy docs, F tests & docs).

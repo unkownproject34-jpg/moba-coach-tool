@@ -45,6 +45,7 @@ model Team {
   notifications  Notification[]
   notificationPrefs NotificationPref[]
   weeklyReports  WeeklyReport[]
+  shareLinks     ShareLink[]
   syncJobs       SyncJob[]
   savedComps     SavedComp[]
 }
@@ -234,6 +235,26 @@ model WeeklyReport {
   summarySource String   @default("template")
 
   @@unique([teamId, weekStart])
+}
+
+/// Read-only share link (no account needed). Only a hash of the token is stored; revoking sets revokedAt.
+model ShareLink {
+  id                 String    @id @default(cuid())
+  teamId             String
+  team               Team      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  /// PLAYER | SAVED_COMP | REPORT
+  kind               String
+  targetId           String
+  tokenHash          String    @unique
+  createdById        String
+  /// Required for PLAYER links: the coach confirmed the player agreed to share.
+  consentConfirmed   Boolean   @default(false)
+  createdAt          DateTime  @default(now())
+  revokedAt          DateTime?
+  lastViewedAt       DateTime?
+  viewCount          Int       @default(0)
+
+  @@index([teamId])
 }
 
 model Goal {

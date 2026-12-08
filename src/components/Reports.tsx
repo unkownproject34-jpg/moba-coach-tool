@@ -1,6 +1,6 @@
 "use client";
 
-// Weekly reports: history list and the printable report view.
+// Weekly reports: history list, the printable report view, and the report body shared with share links.
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -9,6 +9,7 @@ import { useI18n } from "@/i18n";
 import type { WeeklyReportData } from "@/core/report/weekly";
 import { api, errorText } from "./shared";
 import { TeamNav } from "./comp/common";
+import { ShareButton } from "./ShareButton";
 
 interface ReportRow {
   id: string;
@@ -18,12 +19,10 @@ interface ReportRow {
   summarySource: string;
 }
 
-interface ReportDetail {
-  id: string;
+export interface ReportDetail {
   weekStart: string;
   generatedAt: string;
   summary: string | null;
-  summarySource: string;
   data: WeeklyReportData;
 }
 
@@ -61,9 +60,12 @@ export function ReportsList() {
                   <div className="font-medium">{t("reports.week", { start: i18n.dateTime(start), end: i18n.dateTime(end) })}</div>
                   {r.summary && <p className="mt-1 max-w-2xl text-sm text-slate-300">{r.summary}</p>}
                 </div>
-                <Link href={`/teams/${id}/reports/${r.id}`} className="btn-ghost">
-                  {t("reports.open")}
-                </Link>
+                <div className="flex flex-wrap gap-2">
+                  <ShareButton teamId={id} kind="REPORT" targetId={r.id} />
+                  <Link href={`/teams/${id}/reports/${r.id}`} className="btn-ghost">
+                    {t("reports.open")}
+                  </Link>
+                </div>
               </li>
             );
           })}
@@ -76,7 +78,6 @@ export function ReportsList() {
 export function ReportView() {
   const i18n = useI18n();
   const { t } = i18n;
-
   const { id, reportId } = useParams<{ id: string; reportId: string }>();
   const [report, setReport] = useState<ReportDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -91,28 +92,44 @@ export function ReportView() {
 
   if (error) return <p className="text-rose-400">{error}</p>;
   if (!report) return <p className="text-slate-400">{t("dash.loading")}</p>;
-  const d = report.data;
-  const start = new Date(d.weekStart);
-  const end = new Date(start.getTime() + 6 * DAY);
-  const pct = (v: number | null) => (v === null ? "–" : i18n.pct(v));
-  const num = (v: number | null, digits = 2) => (v === null ? "–" : i18n.num(v, digits));
-  const summaryText = report.summary ?? t("reports.template", {
-    games: d.totals.games,
-    wr: d.totals.winRate === null ? "–" : Math.round(d.totals.winRate * 100),
-    kda: num(d.totals.kda),
-    cs: num(d.totals.csPerMin),
-  });
-
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Link href={`/teams/${id}/reports`} className="text-sm text-slate-400 hover:text-slate-200">
           {t("reports.back")}
         </Link>
-        <button className="btn" onClick={() => window.print()}>
-          {t("reports.print")}
-        </button>
+        <div className="flex gap-2">
+          <ShareButton teamId={id} kind="REPORT" targetId={reportId} />
+          <button className="btn" onClick={() => window.print()}>
+            {t("reports.print")}
+          </button>
+        </div>
       </div>
+      <ReportBody report={report} />
+    </div>
+  );
+}
+
+/** The printable report content (summary, team totals, per-player table). Used by the team and share pages. */
+export function ReportBody({ report }: { report: ReportDetail }) {
+  const i18n = useI18n();
+  const { t } = i18n;
+  const d = report.data;
+  const start = new Date(d.weekStart);
+  const end = new Date(start.getTime() + 6 * DAY);
+  const pct = (v: number | null) => (v === null ? "–" : i18n.pct(v));
+  const num = (v: number | null, digits = 2) => (v === null ? "–" : i18n.num(v, digits));
+  const summaryText =
+    report.summary ??
+    t("reports.template", {
+      games: d.totals.games,
+      wr: d.totals.winRate === null ? "–" : Math.round(d.totals.winRate * 100),
+      kda: num(d.totals.kda),
+      cs: num(d.totals.csPerMin),
+    });
+
+  return (
+    <div className="space-y-6">
       <header>
         <h1 className="text-2xl font-semibold">{t("reports.week", { start: i18n.dateTime(start), end: i18n.dateTime(end) })}</h1>
         <p className="text-xs text-slate-500">{t("dash.lastSync", { when: i18n.dateTime(report.generatedAt) })}</p>

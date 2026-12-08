@@ -6,6 +6,7 @@ import type { Dashboard, DashboardPlayer } from "@/server/dashboard";
 import { GOAL_METRICS, type GoalMetric } from "@/core/types";
 import { api, Champion, errorText, Stat, useChampionList, useChampionName, useLabels, winRateClass } from "./shared";
 import { AccountsPanel } from "./AccountsPanel";
+import { ShareButton } from "./ShareButton";
 
 const DAY = 86_400_000;
 
@@ -35,6 +36,9 @@ export function PlayerPanel({
         <h2 className="mb-3 font-semibold">
           {p.displayName} · {t("player.summary")} <span className="text-sm font-normal text-slate-400">({t("dash.lastN", { n: dash.matchCount })})</span>
         </h2>
+        <div className="mb-3">
+          <ShareButton teamId={teamId} kind="PLAYER" targetId={p.id} label={t("share.playerButton")} />
+        </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
           <Stat label={t("stats.games")} value={s.games} hint={`${s.wins}${t("stats.win")} ${s.games - s.wins}${t("stats.loss")}`} />
           <Stat label={t("stats.winRate")} value={<span className={winRateClass(s.winRate)}>{i18n.pct(s.winRate)}</span>} />
