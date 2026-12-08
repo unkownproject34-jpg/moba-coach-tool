@@ -7,11 +7,13 @@ import { ROLES, type Role } from "@/core/types";
 import { analyzeComp } from "@/core/comp/analyze";
 import { DRAFT_ORDER, draftView, nextPickOptions, type DraftState, type Side } from "@/core/comp/draft";
 import { pickComfort } from "@/core/comp/comfort";
+import { GOALS, type Goal } from "@/core/comp/alternatives";
 import { api, Champion, ChampionMetaProvider, useChampionName } from "../shared";
 import { ChampionInput, ComfortBadge, CompAnalysisView, exportPng, SaveForm, TeamNav, useCompData, useMsg, useSavedState, type CompData } from "./common";
 
 interface SavedDraft extends DraftState {
   includePlayable?: boolean;
+  goal?: Goal | null;
 }
 
 export function DraftBoard() {
@@ -41,6 +43,7 @@ function DraftBody({ data, initial, teamId }: { data: CompData; initial: SavedDr
   const champName = useChampionName();
   const [state, setState] = useState<DraftState>({ ourSide: initial.ourSide, actions: initial.actions });
   const [includePlayable, setIncludePlayable] = useState(initial.includePlayable ?? false);
+  const [goal, setGoal] = useState<Goal | null>(initial.goal ?? null);
   const [entry, setEntry] = useState("");
   const view = draftView(state);
   const [entryRole, setEntryRole] = useState<Role | "">("");
@@ -48,7 +51,7 @@ function DraftBody({ data, initial, teamId }: { data: CompData; initial: SavedDr
   const ourTurn = view.next && view.next.side === state.ourSide;
   const ourPick = ourTurn && view.next?.type === "pick";
   const options = ourPick
-    ? nextPickOptions(state, { attrs: data.attrs, pools: data.pools, thresholds: data.thresholds, includePlayable, perRole: 3 })
+    ? nextPickOptions(state, { attrs: data.attrs, pools: data.pools, thresholds: data.thresholds, includePlayable, goal, perRole: 3 })
     : [];
   const ourAnalysis = view.ours.length ? analyzeComp(view.ours, data.attrs) : null;
   const theirAnalysis = view.theirKeys.length
@@ -200,13 +203,24 @@ function DraftBody({ data, initial, teamId }: { data: CompData; initial: SavedDr
                 <input type="checkbox" checked={includePlayable} onChange={(e) => setIncludePlayable(e.target.checked)} />
                 {t("comp.includePlayable")}
               </label>
+              <label className="flex items-center gap-2 text-slate-400">
+                {t("comp.goal")}
+                <select className="input" value={goal ?? ""} onChange={(e) => setGoal((e.target.value || null) as Goal | null)}>
+                  <option value="">{t("comp.any")}</option>
+                  {GOALS.map((g) => (
+                    <option key={g} value={g}>
+                      {t(`comp.goals.${g}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </>
           )}
 
           {ourPick && (
             <div className="space-y-2 border-t border-white/10 pt-3">
               <h3 className="font-semibold">{t("draft.options")}</h3>
-              <p className="text-xs text-slate-500">{t("draft.weights")}</p>
+              <p className="text-xs text-slate-500">{goal ? t("draft.weightsGoal") : t("draft.weights")}</p>
               {options.length === 0 && <p className="text-slate-400">{t("comp.noAlternatives")}</p>}
               <ul className="space-y-1">
                 {options.map((o) => (
@@ -220,6 +234,7 @@ function DraftBody({ data, initial, teamId }: { data: CompData; initial: SavedDr
                     </button>
                     <span className="w-full pl-16 text-xs text-slate-400">
                       {t("draft.comfort")} {o.parts.comfort} · {t("draft.fit")} {o.parts.fit} · {t("draft.balance")} {o.parts.balance}
+                      {o.parts.goal !== undefined && ` · ${t("draft.goalPart")} ${o.parts.goal}`}
                       {o.archetypeAfter && ` → ${t(`comp.archetypeNames.${o.archetypeAfter}`)}`}
                     </span>
                   </li>
@@ -269,7 +284,7 @@ function DraftBody({ data, initial, teamId }: { data: CompData; initial: SavedDr
         onSave={async (v) => {
           await api(`/api/teams/${teamId}/saved`, {
             method: "POST",
-            body: JSON.stringify({ kind: "draft", ...v, state: { ...state, includePlayable } }),
+            body: JSON.stringify({ kind: "draft", ...v, state: { ...state, includePlayable, goal } }),
           });
         }}
       />

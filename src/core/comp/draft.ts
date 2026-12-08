@@ -4,7 +4,7 @@
 import type { Role } from "../types";
 import { ROLES } from "../types";
 import { analyzeComp } from "./analyze";
-import { damageBalance, scoreContext, type Goal } from "./alternatives";
+import { damageBalance, goalValue, scoreContext, type Goal } from "./alternatives";
 import { COMFORT_SCORE, poolForRole, roleCandidates } from "./comfort";
 import type { Archetype, AttrMap, ComfortLabel, Pick, PlayerPool, PoolThresholds } from "./types";
 
@@ -64,13 +64,18 @@ export interface PickOption {
   playerName: string | null;
   /** 0–100, with its parts so the coach sees why. */
   score: number;
-  parts: { comfort: number; fit: number; balance: number };
+  parts: { comfort: number; fit: number; balance: number; goal?: number };
   archetypeAfter: Archetype | null;
 }
 
+/** Draft option weights. With a goal it takes 25% (as in alternatives) and the rest scale to 75%. */
+export const DRAFT_WEIGHTS = { comfort: 0.5, fit: 0.3, balance: 0.2 };
+export const DRAFT_GOAL_WEIGHT = 0.25;
+
 /**
  * Several next-pick options from our pools for every open role — never a single "correct" pick.
- * Score = 50% comfort + 30% archetype fit (vs. enemy archetype if known, else identity) + 20% damage balance.
+ * Score = 50% comfort + 30% archetype fit (vs. enemy archetype if known, else identity) + 20% damage balance;
+ * with a goal: 37.5 / 22.5 / 15 + 25% goal.
  */
 export function nextPickOptions(
   state: DraftState,
@@ -101,13 +106,18 @@ export function nextPickOptions(
       const fit = Math.round(Math.min(1, fitRaw / 0.75) * 100);
       const balance = Math.round(damageBalance(a) * 100);
       const comfort = COMFORT_SCORE[c.label];
+      const goal = opts.goal ? Math.round(Math.max(0, Math.min(1, goalValue(opts.goal, a))) * 100) : undefined;
+      const k = goal === undefined ? 1 : 1 - DRAFT_GOAL_WEIGHT;
+      const score =
+        k * (DRAFT_WEIGHTS.comfort * comfort + DRAFT_WEIGHTS.fit * fit + DRAFT_WEIGHTS.balance * balance) +
+        (goal === undefined ? 0 : DRAFT_GOAL_WEIGHT * goal);
       return {
         role,
         key: c.key,
         label: c.label,
         playerName: pool?.displayName ?? null,
-        score: Math.round(0.5 * comfort + 0.3 * fit + 0.2 * balance),
-        parts: { comfort, fit, balance },
+        score: Math.round(score),
+        parts: { comfort, fit, balance, ...(goal === undefined ? {} : { goal }) },
         archetypeAfter: a.primary,
       };
     });
