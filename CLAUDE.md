@@ -66,8 +66,9 @@ Phase 4 needs a LoL slang glossary per language.
 
 ## Before deploying (known gaps from Phase 1 review)
 
-- No authentication: every API route is open (create teams, trigger syncs on our API key,
-  delete goals). Add auth + team ownership checks before any public deploy.
+- ~~No authentication~~ — RESOLVED in Phase 2.5 Part A: email+password auth (Better Auth),
+  organizations with owner/coach/analyst/player roles, every API route guarded (401/403).
+  Still open before a public deploy: Part E (Postgres, worker, deploy docs).
 - Sync runs in-process; it will not survive serverless hosts (Vercel). Move to a worker/queue.
 - SQLite won't persist on serverless; switch to Postgres (schema is already portable).
 - Weekly goals assume UTC+3; make the timezone per team before other regions.
@@ -169,6 +170,26 @@ scripts/                      dev helpers (e.g. find sample Riot IDs via the API
 - Comp analysis, alternatives and draft options run client-side from `/api/teams/[id]/pools` (pure functions, instant feedback); only saving and Claude explanations hit the server.
 - Saved comps/drafts: `SavedComp` (kind comp|draft, name, notes, tags CSV, stateJson), cascade-deleted with the team; open via `?saved=<id>`.
 - Exports: PNG drawn on a canvas with icons through the same-origin `/api/icon/[key]` proxy (Data Dragon icons would taint the canvas); PDF = browser print with print CSS.
-- Claude explanations (optional, `ANTHROPIC_API_KEY`): `claude-opus-5-5` via the Anthropic SDK, effort low, JSON-schema output, server-side fallbacks "default"; sends champion keys, roles, archetypes and score changes only (no player names); any error or refusal falls back to templated text.
+- Claude explanations (optional, `ANTHROPIC_API_KEY`): `claude-haiku-5-5` via the Anthropic SDK, JSON-schema output, limited to 30 per user per UTC day (`DailyUsage`); sends champion keys, roles, archetypes and score changes only (no player names); any error or refusal falls back to templated text.
 - Demo fixture players have multi-champion pools over 40 days, a 2-champion support pool (thin pool edge case) and Gragas played TOP and JUNGLE (flex).
 - Comp Lab flags a planned role the player rarely plays (<1/3 of their last-90-day games, ≥5 games) with their actual main role; found on the first real TR1 sync where soloQ players play several roles. Real sync check (2026-12-09, 5×20 TR1 challenger): 96 matches, 93 timelines (3 remakes skipped), WARD_PLACED/WARD_KILL stored with wardType.
+
+## Phase 2.5 — status and decisions
+
+- **Part A (auth & ownership): done.** Email+password via Better Auth (`src/server/auth/config.ts`,
+  bcryptjs cost 12), sign-up/login/logout/change password, no email sending. Organizations own teams;
+  roles owner > coach > analyst > player (`src/core/auth/roles.ts`). Owners add members (temporary
+  password) and reset passwords. Guards: `guardOrg` / `guardTeam` return 401 (no session), 403
+  (wrong org or role too low), 404 (no team). Champion attributes = global seed + per-org
+  overrides (`OrgChampionOverride`). "What's new" baseline is per user per team (`UserTeamView`).
+  Login is rate-limited by Better Auth (10 per 10 min, database storage). Claude explanations are
+  capped per user per day. One running sync per team (enforced in `startSync`).
+  Decision: the first organization a user creates claims all existing teams that have no
+  organization yet (one-time backfill for the single-tenant data we already have).
+  Deprecated `Team.lastVisitAt`/`seenAt` columns stay until Part E (drop needs explicit consent).
+- **Discord: postponed.** Login provider and alert channel are not built. The auth config keeps
+  `socialProviders` as an empty object and notifications go through a channel abstraction
+  (Part C), so Discord can be added later as another login provider and notification channel
+  without a data migration.
+- Parts B–F: not started (B multi-account, C notifications & weekly report, D player view link,
+  E Postgres/worker/timezone/privacy/deploy docs, F tests & docs).

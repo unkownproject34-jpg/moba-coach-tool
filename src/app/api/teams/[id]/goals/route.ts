@@ -1,3 +1,4 @@
+import { guardTeam } from "@/server/auth/guard";
 import { db } from "@/server/db";
 import { jsonError, handleError } from "@/server/http";
 import { weekStart } from "@/core/analytics";
@@ -6,6 +7,8 @@ import { GOAL_METRICS, type GoalMetric } from "@/core/types";
 
 export async function POST(req: Request, ctx: RouteContext<"/api/teams/[id]/goals">) {
   const { id } = await ctx.params;
+  const g = await guardTeam(req, id, "edit");
+  if (!g.ok) return g.response;
   const b = (await req.json().catch(() => ({}))) as {
     playerId?: string;
     metric?: string;

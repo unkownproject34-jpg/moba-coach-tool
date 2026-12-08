@@ -1,4 +1,6 @@
 import { connection } from "next/server";
+import { getViewer, primaryOrg } from "@/server/auth/guard";
+import { allows } from "@/core/auth/roles";
 import { db, ensureSeed } from "@/server/db";
 import { handleError, jsonError } from "@/server/http";
 import { GAME_ID, resolveRiotId } from "@/games/lol/ingest";
@@ -6,9 +8,15 @@ import { defaultPlatform, parseRiotId, PLATFORMS } from "@/games/lol/routing";
 import { ROLES } from "@/core/types";
 import { RiotNotFoundError } from "@/games/lol/riot/client";
 
-export async function GET() {
+export async function GET(req: Request) {
   await connection();
+  const viewer = await getViewer(req);
+  if (!viewer) return jsonError("UNAUTHORIZED", 401);
+  const orgIds = (
+    await db.membership.findMany({ where: { userId: viewer.userId, role: { in: ["owner", "coach", "analyst"] } }, select: { organizationId: true } })
+  ).map((m) => m.organizationId);
   const teams = await db.team.findMany({
+    where: { organizationId: { in: orgIds } },
     orderBy: { createdAt: "desc" },
     include: { members: { include: { player: { select: { displayName: true } } }, orderBy: { slot: "asc" } } },
   });
@@ -30,6 +38,10 @@ interface CreateBody {
 }
 
 export async function POST(req: Request) {
+  const viewer = await getViewer(req);
+  if (!viewer) return jsonError("UNAUTHORIZED", 401);
+  const org = await primaryOrg(viewer.userId);
+  if (!org || !allows(org.role, "edit")) return jsonError("FORBIDDEN", 403);
   let body: CreateBody;
   try {
     body = await req.json();
@@ -64,7 +76,7 @@ export async function POST(req: Request) {
     if (new Set(resolved.map((r) => r.puuid)).size !== resolved.length) return jsonError("DUPLICATE_PLAYER", 400);
 
     const team = await db.$transaction(async (tx) => {
-      const t = await tx.team.create({ data: { name, platform, gameId: GAME_ID } });
+      const t = await tx.team.create({ data: { name, platform, gameId: GAME_ID, organizationId: org.organizationId } });
       for (const [slot, r] of resolved.entries()) {
         const player = await tx.player.upsert({
           where: { gameId_externalId: { gameId: GAME_ID, externalId: r.puuid } },

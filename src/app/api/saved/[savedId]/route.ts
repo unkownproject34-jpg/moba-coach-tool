@@ -1,8 +1,13 @@
+import { guardTeam } from "@/server/auth/guard";
 import { db } from "@/server/db";
 import { handleError, jsonError } from "@/server/http";
 
 export async function PATCH(req: Request, ctx: RouteContext<"/api/saved/[savedId]">) {
   const { savedId } = await ctx.params;
+  const row = await db.savedComp.findUnique({ where: { id: savedId }, select: { teamId: true } });
+  if (!row) return jsonError("NOT_FOUND", 404);
+  const g = await guardTeam(req, row.teamId, "edit");
+  if (!g.ok) return g.response;
   const b = (await req.json().catch(() => null)) as { name?: string; notes?: string; tags?: string[]; state?: unknown } | null;
   if (!b) return jsonError("BAD_REQUEST", 400);
   try {
@@ -24,6 +29,10 @@ export async function PATCH(req: Request, ctx: RouteContext<"/api/saved/[savedId
 /** Coach deletes one of their saved comps/drafts from the list. */
 export async function DELETE(_req: Request, ctx: RouteContext<"/api/saved/[savedId]">) {
   const { savedId } = await ctx.params;
+  const row = await db.savedComp.findUnique({ where: { id: savedId }, select: { teamId: true } });
+  if (!row) return jsonError("NOT_FOUND", 404);
+  const g = await guardTeam(_req, row.teamId, "edit");
+  if (!g.ok) return g.response;
   try {
     await db.savedComp.delete({ where: { id: savedId } });
     return new Response(null, { status: 204 });

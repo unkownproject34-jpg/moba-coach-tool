@@ -29,12 +29,16 @@ model Team {
   poolMinGames   Int          @default(10)
   poolMinWinRate Float        @default(0.5)
   poolDays       Int          @default(30)
-  /// Coach's latest dashboard visit; a gap > 30 min starts a new visit.
+  /// Owning organization. Nullable only until the one-off backfill (see docs/deploy.md); required after Part E.
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// DEPRECATED: moved to UserTeamView. Kept until the Part E migration drops them (data-loss step).
   lastVisitAt    DateTime?
-  /// Baseline for "what's new since last visit" (end of the previous visit or "mark as seen").
+  /// DEPRECATED: moved to UserTeamView.
   seenAt         DateTime?
   createdAt      DateTime     @default(now())
   members        TeamMember[]
+  userViews      UserTeamView[]
   goals          Goal[]
   syncJobs       SyncJob[]
   savedComps     SavedComp[]
@@ -235,4 +239,133 @@ model SavedComp {
   updatedAt DateTime @updatedAt
 
   @@index([teamId, kind])
+}
+
+// ---- Accounts (Better Auth core tables: names and shapes must stay as the library expects) ----
+
+model User {
+  id            String       @id
+  name          String
+  email         String       @unique
+  emailVerified Boolean      @default(false)
+  image         String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  memberships   Membership[]
+  teamViews     UserTeamView[]
+  dailyUsage    DailyUsage[]
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// One row per login provider per user. Email+password lives here as providerId "credential".
+/// Discord (later) is another row with providerId "discord" — no schema change needed.
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@unique([providerId, accountId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+/// Login rate limiting (Better Auth, storage "database").
+model RateLimit {
+  id          String @id
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+}
+
+// ---- Organizations and membership ----
+
+model Organization {
+  id          String       @id @default(cuid())
+  name        String
+  createdAt   DateTime     @default(now())
+  teams       Team[]
+  memberships Membership[]
+  overrides   OrgChampionOverride[]
+}
+
+/// owner: everything incl. members · coach: edit teams, goals, sync, champion edits ·
+/// analyst: read teams and save comps · player: no team access (personal link only).
+model Membership {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role           String
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, userId])
+}
+
+/// "What's new" baseline per user per team (replaces the team-level fields).
+model UserTeamView {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  teamId      String
+  team        Team      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  lastVisitAt DateTime?
+  seenAt      DateTime?
+
+  @@unique([userId, teamId])
+}
+
+/// Per-organization champion attribute overrides on top of the global seed.
+model OrgChampionOverride {
+  id           String       @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  characterKey String
+  attrsJson    String
+  updatedAt    DateTime     @updatedAt
+
+  @@unique([organizationId, characterKey])
+}
+
+/// Daily counters, e.g. Claude explanations per user (default 30/day).
+model DailyUsage {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day    String
+  kind   String
+  count  Int    @default(0)
+
+  @@unique([userId, day, kind])
 }

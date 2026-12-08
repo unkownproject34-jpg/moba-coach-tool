@@ -51,7 +51,7 @@ export async function loadPlayerGames(playerId: string): Promise<PlayerGame[]> {
   }));
 }
 
-export async function buildDashboard(teamId: string, opts: { matchCount: number; week?: Date; now?: Date }) {
+export async function buildDashboard(teamId: string, opts: { matchCount: number; week?: Date; now?: Date; userId?: string }) {
   const now = opts.now ?? new Date();
   const team = await db.team.findUnique({
     where: { id: teamId },
@@ -64,9 +64,10 @@ export async function buildDashboard(teamId: string, opts: { matchCount: number;
   const thresholds = { minGames: team.poolMinGames, minWinRate: team.poolMinWinRate, days: team.poolDays };
   const cutoffMin = analysisConfig.early.cutoffMinutes;
 
-  // "What's new since last visit": baseline = team.seenAt (moved by POST /api/teams/[id]/visit)
+  // "What's new since last visit": baseline = this user's seenAt for this team (moved by POST /api/teams/[id]/visit)
   const wn = analysisConfig.whatsNew;
-  const since = team.seenAt ?? new Date(now.getTime() - wn.firstVisitDays * 86_400_000);
+  const view = opts.userId ? await db.userTeamView.findUnique({ where: { userId_teamId: { userId: opts.userId, teamId } } }) : null;
+  const since = view?.seenAt ?? new Date(now.getTime() - wn.firstVisitDays * 86_400_000);
   const currentWs = weekStart(now, analysisConfig.weekUtcOffsetMinutes);
   const currentGoals =
     currentWs.getTime() === ws.getTime()
