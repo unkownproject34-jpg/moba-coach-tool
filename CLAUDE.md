@@ -3,17 +3,74 @@
 # MOBA Coach Analysis Tool
 
 An analysis tool for esports coaches. First game: League of Legends. The system must stay
-game-agnostic so other MOBAs can be added later.
+game-agnostic so other MOBAs (incl. mobile: MLBB, Honor of Kings, Wild Rift) can be added later.
+Problem: coaches spend too much time on analysis, miss things, and can't continuously track
+their players and opponents.
 
 ## Phases / modules
 
-1. **Match history insights (coach view)** ← Phase 1, current
-2. Alternative team-comp suggestions from players' real champion pools
-3. 2D minimap replay + support ward heatmaps from pro match data (Riot Open Access / GRID)
-4. Team voice-comms analysis from Discord recordings
-5. Other MOBA games (game-agnostic core)
+1. **Match history insights (coach view)** — Phase 1, done. We interpret match history
+   (op.gg-style, from a coach's view); we do not deeply analyze individual soloQ games.
+2. **Comp Lab** — Phase 2, next: analyze a planned comp and suggest 2–3 alternatives built only
+   from players' real champion pools, plus a draft board. Never decide for the coach: always
+   show several options with pros/cons and a transparent score breakdown.
+3. **Pro match reference** — Riot Games Open Access powered by GRID (`GRID_API_KEY`, not used
+   until Phase 3): per-lane pro patterns (jungle paths, first gank timing, matchups), 2D minimap
+   replay of pro games, support vision module (ward heatmaps by side/time/objective, vision
+   control before dragon/baron). Teamfight positioning only after checking data granularity.
+   First event available: Worlds 2026; live data is delayed 5 min (we only use post-match data).
+   Check GRID commercial-use terms before monetizing.
+4. **Comms analysis** — players upload VODs + per-speaker Discord recordings (e.g. Craig bot).
+   Whisper transcription with a LoL glossary (TR–EN mixed slang, champion names), calls aligned
+   to match events (Riot timeline, or in-game clock / announcer audio). Report: talk share, real
+   shotcaller, silent players, conflicting calls + time to decision, calls before objectives,
+   info vs. noise in fights, call → outcome, tilt after lost fights. Positioning: "the only tool
+   that analyzes your team's communication".
+5. **Other MOBAs** — mobile games have no public APIs: stats from end-of-game scoreboard
+   screenshots (vision-model extraction), Liquipedia/PandaScore for pick/ban data.
 
-Do not build 2–5 yet; keep the architecture ready for them.
+Build one phase at a time; keep the architecture ready for the later ones.
+
+## Riot API coverage (what we can and can't get)
+
+- Useful: account-v1, match-v5 (+ timeline), league-v4, champion-mastery-v4, summoner-v4,
+  clash-v1, tournament-v5 (needs approval; scrims with tournament codes would give us scrim
+  data), lol-rso-match-v1 (player opt-in, production key).
+- Do NOT use spectator-v5 (live games): live in-game assistance conflicts with Riot policy.
+- Not available: ward positions (only placement time), high-frequency positions (timeline is
+  per minute), pro matches (→ GRID), VODs/voice (→ user uploads), other teams' scrims.
+
+## Languages
+
+Turkish first; English dictionary exists. Planned: German, French, Italian, Spanish. All UI
+strings in dictionaries, no hardcoded text. Champion/item names from localized Data Dragon.
+Phase 4 needs a LoL slang glossary per language.
+
+## Product rules (policy & privacy)
+
+- Riot policy: no info unavailable in the client that gives a competitive edge; no live in-game
+  help; highlight decisions and offer options, never dictate; showing player data publicly
+  requires player opt-in via RSO (production key).
+- KVKK/GDPR (Phase 4 voice data): explicit written consent from every player, clear storage
+  location and deletion period, parental consent under 18, consent flow built into the product.
+
+## Business notes
+
+- Customers: pro/academy teams, university teams, amateur leagues, tournament organizers,
+  broadcasters. Turkey first, then EU, MENA, SEA.
+- Competitors: iTero, WeDraft, ProComps, LoLDraftAI (drafting); Cloud9 tool, Beevolve
+  (VOD/scrims); Moonton building AI coaching for MLBB. Our edge: real-pool-based suggestions,
+  comms analysis, support/vision focus.
+- Open questions: GRID commercial license timing; GRID position/ward granularity; do teams use
+  tournament codes for scrims; first paying customer profile (pro, academy or amateur).
+
+## Before deploying (known gaps from Phase 1 review)
+
+- No authentication: every API route is open (create teams, trigger syncs on our API key,
+  delete goals). Add auth + team ownership checks before any public deploy.
+- Sync runs in-process; it will not survive serverless hosts (Vercel). Move to a worker/queue.
+- SQLite won't persist on serverless; switch to Postgres (schema is already portable).
+- Weekly goals assume UTC+3; make the timezone per team before other regions.
 
 ## Phase 1 scope
 
@@ -53,7 +110,7 @@ scripts/                      dev helpers (e.g. find sample Riot IDs via the API
   CDN for champion icons. Never scrape op.gg or other sites.
 - All Riot calls go through `src/games/lol/riot/client.ts`. Never fetch a match/timeline twice:
   check the DB first (`Match.externalId`, `Match.timelineFetched`).
-- `RIOT_API_KEY` lives only in `.env` (git-ignored). Never hardcode, never log it. `.env.example`
+- `RIOT_API_KEY`, `GRID_API_KEY` and `ANTHROPIC_API_KEY` live only in `.env` (git-ignored). Never hardcode, never log it. `.env.example`
   is the committed template. Check `git diff --cached` for secrets before every commit
   (`npm run check:secrets`).
 - Stop and ask the user only if: API key missing/invalid (401/403 — dev keys expire every 24h),
@@ -74,7 +131,7 @@ scripts/                      dev helpers (e.g. find sample Riot IDs via the API
 - Prisma pinned to 7.10.1 (npm `latest` tag pointed at an 8.0 RC); SQLite via `@prisma/adapter-better-sqlite3`.
 - npm 11 blocks install scripts: approved better-sqlite3, esbuild, prisma, @prisma/engines via `npm install-scripts approve`.
 - Match stats stored for all 10 participants (not just our players) so Phase 2 can analyse opponents/comps.
-- Timelines are not stored raw (≈1 MB each); champion-kill events (with x/y) are kept in generic `MatchEvent` rows — enough for early deaths now and minimap/heatmaps later.
+- Timelines are not stored raw (≈1 MB each); `MatchEvent` keeps CHAMPION_KILL, ELITE_MONSTER_KILL and BUILDING_KILL events (with x/y) plus one FRAME row per participant per minute (position, gold, xp, level, cs) — enough for early deaths now and minimap/heatmaps later.
 - Raw match JSON is stored on `Match.rawJson` so new metrics can be derived later without refetching.
 - Generic stats (K/D/A, CS, gold, damage, role, character) live in `PlayerMatchStats`; LoL-only fields (vision, wards, championId, positions) in `LolParticipantStats` (1:1).
 - Roles normalised to TOP / JUNGLE / MID / BOT / SUPPORT (Riot's UTILITY → SUPPORT, BOTTOM → BOT).

@@ -6,6 +6,7 @@ const all = process.argv.includes("--all");
 const patterns = [
   { name: "Riot API key", re: /RGAPI-[0-9a-f-]{20,}/i },
   { name: "GitHub token", re: /gh[pousr]_[A-Za-z0-9]{30,}/ },
+  { name: "Anthropic API key", re: /sk-ant-[A-Za-z0-9_\-]{20,}/ },
   { name: "Private key", re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
   { name: "Assigned secret", re: /(api[_-]?key|secret|token|password)\s*[:=]\s*["']?[A-Za-z0-9_\-]{16,}/i },
 ];
