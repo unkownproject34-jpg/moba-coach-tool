@@ -76,7 +76,7 @@ export function mapParticipant(p: ParticipantDto) {
   };
 }
 
-const KEPT_EVENTS = new Set(["CHAMPION_KILL", "ELITE_MONSTER_KILL", "BUILDING_KILL"]);
+const KEPT_EVENTS = new Set(["CHAMPION_KILL", "ELITE_MONSTER_KILL", "BUILDING_KILL", "WARD_PLACED", "WARD_KILL"]);
 
 /**
  * Timeline → generic events. Keeps kills/objectives (with map positions) and one
@@ -98,13 +98,13 @@ export function mapTimeline(t: TimelineDto) {
       if (!KEPT_EVENTS.has(e.type)) continue;
       const data: Record<string, unknown> = {};
       if (e.assistingParticipantIds?.length) data.assists = e.assistingParticipantIds;
-      for (const k of ["monsterType", "monsterSubType", "buildingType", "towerType", "laneType", "teamId"] as const) {
+      for (const k of ["monsterType", "monsterSubType", "buildingType", "towerType", "laneType", "teamId", "wardType"] as const) {
         if (e[k] !== undefined) data[k] = e[k];
       }
       rows.push({
         type: e.type,
         timestampMs: e.timestamp,
-        actorNo: e.killerId ?? null,
+        actorNo: e.killerId ?? e.creatorId ?? null, // WARD_PLACED has creatorId; WARD_KILL killerId
         targetNo: e.victimId ?? null,
         x: e.position?.x ?? null,
         y: e.position?.y ?? null,

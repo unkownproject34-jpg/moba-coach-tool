@@ -131,7 +131,7 @@ scripts/                      dev helpers (e.g. find sample Riot IDs via the API
 - Prisma pinned to 7.10.1 (npm `latest` tag pointed at an 8.0 RC); SQLite via `@prisma/adapter-better-sqlite3`.
 - npm 11 blocks install scripts: approved better-sqlite3, esbuild, prisma, @prisma/engines via `npm install-scripts approve`.
 - Match stats stored for all 10 participants (not just our players) so Phase 2 can analyse opponents/comps.
-- Timelines are not stored raw (≈1 MB each); `MatchEvent` keeps CHAMPION_KILL, ELITE_MONSTER_KILL and BUILDING_KILL events (with x/y) plus one FRAME row per participant per minute (position, gold, xp, level, cs) — enough for early deaths now and minimap/heatmaps later.
+- Timelines are not stored raw (≈1 MB each); `MatchEvent` keeps CHAMPION_KILL, ELITE_MONSTER_KILL, BUILDING_KILL (with x/y) and WARD_PLACED/WARD_KILL (actor + wardType, no position exists; older stored matches are not refetched) plus one FRAME row per participant per minute (position, gold, xp, level, cs) — enough for early deaths now and minimap/heatmaps later.
 - Raw match JSON is stored on `Match.rawJson` so new metrics can be derived later without refetching.
 - Generic stats (K/D/A, CS, gold, damage, role, character) live in `PlayerMatchStats`; LoL-only fields (vision, wards, championId, positions) in `LolParticipantStats` (1:1).
 - Roles normalised to TOP / JUNGLE / MID / BOT / SUPPORT (Riot's UTILITY → SUPPORT, BOTTOM → BOT).

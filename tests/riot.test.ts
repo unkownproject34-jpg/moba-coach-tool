@@ -169,7 +169,9 @@ describe("mapping", () => {
             timestamp: 60000,
             participantFrames: { "5": { participantId: 5, position: { x: 1, y: 2 }, totalGold: 600, minionsKilled: 3 } },
             events: [
-              { type: "WARD_PLACED", timestamp: 61000 },
+              { type: "WARD_PLACED", timestamp: 61000, creatorId: 5, wardType: "CONTROL_WARD" },
+              { type: "WARD_KILL", timestamp: 62000, killerId: 7, wardType: "YELLOW_TRINKET" },
+              { type: "ITEM_PURCHASED", timestamp: 63000 },
               { type: "CHAMPION_KILL", timestamp: 90000, killerId: 7, victimId: 5, assistingParticipantIds: [8], position: { x: 10, y: 20 } },
             ],
           },
@@ -177,7 +179,11 @@ describe("mapping", () => {
       },
     };
     const rows = mapTimeline(tl);
-    expect(rows.map((r) => r.type).sort()).toEqual(["CHAMPION_KILL", "FRAME"]);
+    expect(rows.map((r) => r.type).sort()).toEqual(["CHAMPION_KILL", "FRAME", "WARD_KILL", "WARD_PLACED"]);
+    const placed = rows.find((r) => r.type === "WARD_PLACED")!;
+    expect(placed).toMatchObject({ actorNo: 5, x: null, y: null });
+    expect(JSON.parse(placed.dataJson!)).toEqual({ wardType: "CONTROL_WARD" });
+    expect(rows.find((r) => r.type === "WARD_KILL")!.actorNo).toBe(7);
     const kill = rows.find((r) => r.type === "CHAMPION_KILL")!;
     expect(kill).toMatchObject({ actorNo: 7, targetNo: 5, x: 10, y: 20 });
     expect(JSON.parse(kill.dataJson!)).toEqual({ assists: [8] });

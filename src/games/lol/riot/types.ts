@@ -47,6 +47,8 @@ export interface TimelineEventDto {
   type: string;
   timestamp: number;
   killerId?: number;
+  creatorId?: number;
+  wardType?: string;
   victimId?: number;
   assistingParticipantIds?: number[];
   position?: { x: number; y: number };
