@@ -70,6 +70,8 @@ npm run dev        # http://localhost:3000
    The first sync can take several minutes with a development key (100 requests per 2 minutes);
    later syncs only fetch new matches. Matches are cached in the database and never fetched twice.
 
+No key yet? `npm run demo:seed` adds a synthetic team ("FIXTURE") to explore the dashboard; `npm run demo:clean` removes it.
+
 Need real Riot IDs to try it with? This prints the top of the challenger ladder on your platform:
 
 ```bash

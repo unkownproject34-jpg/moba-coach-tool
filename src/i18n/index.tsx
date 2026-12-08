@@ -29,7 +29,7 @@ function makeApi(locale: Locale) {
     pct: (v: number | null | undefined, digits = 0) =>
       v === null || v === undefined || !isFinite(v)
         ? "–"
-        : (v * 100).toLocaleString(L, { maximumFractionDigits: digits }) + "%",
+        : v.toLocaleString(L, { style: "percent", maximumFractionDigits: digits }),
     date: (d: string | Date, opts: Intl.DateTimeFormatOptions = { day: "2-digit", month: "short" }) =>
       new Date(d).toLocaleDateString(L, { timeZone: "Europe/Istanbul", ...opts }),
     dateTime: (d: string | Date) =>

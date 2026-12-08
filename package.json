@@ -12,7 +12,9 @@
     "db:generate": "prisma generate",
     "postinstall": "prisma generate",
     "sample-ids": "tsx scripts/sample-ids.ts",
-    "check:secrets": "node scripts/check-secrets.mjs"
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "demo:seed": "tsx scripts/demo-fixture.ts",
+    "demo:clean": "tsx scripts/demo-fixture.ts clean"
   },
   "dependencies": {
     "@prisma/adapter-better-sqlite3": "^7.10.1",
