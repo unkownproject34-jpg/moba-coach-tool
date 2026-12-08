@@ -9,6 +9,7 @@ import { FIXTURE_PREFIX, ingestMatch, ingestTimeline, linkTrackedAccounts, parti
 import { analysisConfig } from "@/core/config";
 import { needsNameRefresh } from "@/core/schedule";
 import { backfillMainAccounts } from "./accounts";
+import { generateSyncAlerts } from "./notify/alerts";
 
 export type SyncTrigger = "manual" | "auto";
 
@@ -134,6 +135,8 @@ async function runJob(jobId: string) {
       data: { status: "done", doneSteps: total, totalSteps: total, finishedAt: new Date(), message: null },
     });
     if (job.trigger === "manual") g.__riotAuthBlocked = false;
+    // Alerts for what this sync changed (never fails the sync itself).
+    await generateSyncAlerts(team.id, job.createdAt).catch((e) => console.error("[alerts] sync alerts failed:", e instanceof Error ? e.message : e));
   } catch (e) {
     if (e instanceof RiotAuthError) g.__riotAuthBlocked = true;
     const code = e instanceof RiotAuthError ? "RIOT_AUTH" : (e as Error).message.slice(0, 300);

@@ -10,6 +10,21 @@ import { hasApiKey } from "@/games/lol/riot/client";
 import { analysisConfig } from "@/core/config";
 import { isSyncDue } from "@/core/schedule";
 import { FIXTURE_PREFIX } from "@/games/lol/ingest";
+import { checkInactive } from "./notify/alerts";
+import { runWeeklyReports } from "./reports";
+
+/** Stored-data tasks that need no Riot call: inactivity alerts and the Monday weekly reports. */
+const INACTIVE_CHECK_EVERY_MS = 30 * 60_000;
+let lastInactiveCheck = 0;
+
+export async function runNotificationTick(now = new Date()) {
+  if (now.getTime() - lastInactiveCheck >= INACTIVE_CHECK_EVERY_MS) {
+    lastInactiveCheck = now.getTime();
+    const teams = await db.team.findMany({ select: { id: true } });
+    for (const t of teams) await checkInactive(t.id, now).catch((e) => console.error("[alerts] inactive check failed:", e instanceof Error ? e.message : e));
+  }
+  await runWeeklyReports(now).catch((e) => console.error("[report] weekly reports failed:", e instanceof Error ? e.message : e));
+}
 
 const g = globalThis as unknown as { __schedulerTimer?: ReturnType<typeof setInterval>; __schedulerBusy?: boolean };
 
@@ -40,6 +55,7 @@ export function startScheduler() {
     try {
       const queued = await runSchedulerTick();
       if (queued.length) console.log(`[scheduler] queued auto sync for ${queued.length} team(s)`);
+      await runNotificationTick();
     } catch (e) {
       console.error("[scheduler] tick failed:", e instanceof Error ? e.message : e);
     } finally {

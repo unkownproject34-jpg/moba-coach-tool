@@ -200,5 +200,15 @@ scripts/                      dev helpers (e.g. find sample Riot IDs via the API
   Off-role rule: a game is off-role when its role is known and differs from the planned role; default
   scope `main` leaves those out of summary, form, early game, goals and alerts; the champion pool
   always uses all games. Main accounts are backfilled on team create, sync and dashboard load.
-- Parts C–F: not started (C notifications & weekly report, D player view link,
+- **Part C (notifications & weekly report): done.** Channels are a registry (`src/server/notify/channels.ts`);
+  only `in_app` exists, so Discord/email become one more channel. Alerts (`FORM_DROP`, `GOAL_ACHIEVED`,
+  `NEW_CHAMPION`, `EARLY_SPIKE` after each sync via the what's-new diff since the sync started; `INACTIVE`
+  checked every 30 min, once per player per local day) go to org members with view rights. Each kind can be
+  switched off per team (`NotificationPref`, default on); inactivity threshold per team (`Team.inactiveDays`,
+  default 3). Notifications store a message key + vars and are translated when shown. Weekly report: stored
+  once per team and week (`WeeklyReport`), built on Monday 10:00 team time for the week before (scheduler tick,
+  team offset = `WEEK_UTC_OFFSET_MINUTES`, per-team timezone comes in Part E). Optional Claude summary with
+  `claude-haiku-5-5` (anonymised: "Oyuncu 1…", numbers only), template text otherwise. Teams younger than the
+  reported week get no report.
+- Parts D–F: not started (D player view link,
   E Postgres/worker/timezone/privacy/deploy docs, F tests & docs).

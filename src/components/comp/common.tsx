@@ -116,13 +116,14 @@ export function ChampionInput({
 
 // ---- navigation ---------------------------------------------------------------
 
-export function TeamNav({ teamId, active }: { teamId: string; active: "dashboard" | "compLab" | "draft" | "saved" }) {
+export function TeamNav({ teamId, active }: { teamId: string; active: "dashboard" | "compLab" | "draft" | "saved" | "reports" }) {
   const { t } = useI18n();
   const links = [
     ["dashboard", `/teams/${teamId}`],
     ["compLab", `/teams/${teamId}/comp-lab`],
     ["draft", `/teams/${teamId}/draft`],
     ["saved", `/teams/${teamId}/saved`],
+    ["reports", `/teams/${teamId}/reports`],
   ] as const;
   return (
     <nav className="flex flex-wrap gap-1 print:hidden">
