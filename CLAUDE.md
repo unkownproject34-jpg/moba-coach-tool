@@ -11,7 +11,7 @@ their players and opponents.
 
 1. **Match history insights (coach view)** — Phase 1, done. We interpret match history
    (op.gg-style, from a coach's view); we do not deeply analyze individual soloQ games.
-2. **Comp Lab** — Phase 2, next: analyze a planned comp and suggest 2–3 alternatives built only
+2. **Comp Lab** — Phase 2, done: analyze a planned comp and suggest 2–3 alternatives built only
    from players' real champion pools, plus a draft board. Never decide for the coach: always
    show several options with pros/cons and a transparent score breakdown.
 3. **Pro match reference** — Riot Games Open Access powered by GRID (`GRID_API_KEY`, not used
@@ -71,6 +71,7 @@ Phase 4 needs a LoL slang glossary per language.
 - Sync runs in-process; it will not survive serverless hosts (Vercel). Move to a worker/queue.
 - SQLite won't persist on serverless; switch to Postgres (schema is already portable).
 - Weekly goals assume UTC+3; make the timezone per team before other regions.
+- Champion attribute edits (`/api/champions/[key]`) are global, not per team; scope them to an org/team before multi-tenant use.
 
 ## Phase 1 scope
 
@@ -96,9 +97,12 @@ prisma/schema.prisma          game-agnostic models + Lol* tables for LoL-only da
 prisma.config.ts              Prisma 7 config (datasource url from DATABASE_URL)
 src/core/                     game-agnostic: types, analytics (pure fns), config
 src/core/analytics/           summary, pool, form, earlyGame, goals — unit tested
+src/core/comp/                analyze (archetypes, flags), comfort, alternatives, draft — pure, unit tested
 src/games/lol/riot/client.ts  THE ONLY place that calls the Riot API (queue + rate limits + 429)
-src/games/lol/                routing config, DTO→DB mapping, ingest/sync
-src/server/                   db client, repositories, sync job runner, dashboard builder
+src/games/lol/                routing config, DTO→DB mapping, ingest/sync, ddragon meta, championSeed
+src/server/                   db client, repositories, sync job runner, dashboard builder,
+                              champions (seed/reconcile/edit), pools, explain (optional Claude)
+src/components/comp/          Comp Lab, draft board, saved list, champion admin + shared UI
 src/i18n/                     dictionaries (tr default, en) + t() helper
 src/app/                      pages + /api route handlers
 scripts/                      dev helpers (e.g. find sample Riot IDs via the API)
@@ -144,3 +148,14 @@ scripts/                      dev helpers (e.g. find sample Riot IDs via the API
 - i18n is a tiny in-house dictionary + `t()` (no library) — locale fixed to `tr` for now, `en` dictionary kept in sync by a test.
 - Pool thresholds stored per team (`Team.poolMinGames`, `poolMinWinRate`, `poolDays`), editable on the dashboard.
 - Sample Riot IDs for testing are discovered through the API itself (TR1 challenger league → account-v1 by-puuid), never hardcoded from websites.
+- Phase 2 champion attributes live in `CharacterAttributes` (game-agnostic, one row per character): seeded from `src/games/lol/championSeed.ts` with `source: "seed"` and `patch` = Data Dragon version at seed time (16.23.1); coach edits set `source: "coach"` and keep the seed in `seedJson` for "reset". Data Dragon champions missing from the seed (Locke, Zaahen at 16.23.1) are added with empty attributes, `source: "new"`, `needsReview`; reconciled at most every 6 h.
+- Unreviewed/empty champions are never suggested as alternatives or draft options (they still show in analysis with an UNREVIEWED flag).
+- Comfort labels (per player, per champion, team thresholds): main = ≥2× minGames in poolDays and WR ≥ min; comfortable = meets pool thresholds; playable = ≥3 games in 90 days or ≥ ceil(minGames/2) in poolDays; otherwise not in pool. Comfort points 100/80/50/15.
+- Archetype scores are weighted sums of the 0–3 attributes normalised per comp (formulas in `src/core/comp/analyze.ts`); secondary archetype shown when ≥85% of primary; confidence from the gap (high ≥0.08, medium ≥0.03). Counter relations (`GOOD_AGAINST`) are a simple heuristic matrix, used only when an enemy comp/archetype is given.
+- Alternative score (shown with every part): archetype 25%, damage balance 15%, red flags 25%, comfort 35%; with a goal: 20/10/20/25 + goal 25%. Alternatives use at most 2 swaps, ≤8 candidates per role, never duplicate a champion or use enemy picks/bans; locked roles never change. Any comfort change is listed under improvements/regressions.
+- Draft next-pick score = 50% comfort + 30% archetype fit + 20% damage balance; top 3 per open role, never a single answer.
+- Comp analysis, alternatives and draft options run client-side from `/api/teams/[id]/pools` (pure functions, instant feedback); only saving and Claude explanations hit the server.
+- Saved comps/drafts: `SavedComp` (kind comp|draft, name, notes, tags CSV, stateJson), cascade-deleted with the team; open via `?saved=<id>`.
+- Exports: PNG drawn on a canvas with icons through the same-origin `/api/icon/[key]` proxy (Data Dragon icons would taint the canvas); PDF = browser print with print CSS.
+- Claude explanations (optional, `ANTHROPIC_API_KEY`): `claude-opus-5-5` via the Anthropic SDK, effort low, JSON-schema output, server-side fallbacks "default"; sends champion keys, roles, archetypes and score changes only (no player names); any error or refusal falls back to templated text.
+- Demo fixture players have multi-champion pools over 40 days, a 2-champion support pool (thin pool edge case) and Gragas played TOP and JUNGLE (flex).
