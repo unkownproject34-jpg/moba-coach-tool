@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { useI18n } from "@/i18n";
 import { ROLES, type Role } from "@/core/types";
 import { analyzeComp } from "@/core/comp/analyze";
@@ -19,6 +19,7 @@ import {
   TeamNav,
   useCompData,
   useMsg,
+  useSavedState,
   type CompData,
 } from "./common";
 
@@ -46,31 +47,22 @@ function CompLabInner({ teamId }: { teamId: string }) {
   const { t } = useI18n();
   const { data, error } = useCompData(teamId);
   const savedId = useSearchParams().get("saved");
-  const [initial, setInitial] = useState<CompState | null>(null);
-
-  useEffect(() => {
-    if (!data) return;
-    const fallback: CompState = {
-      picks: Object.fromEntries(
-        ROLES.map((r) => [r, roleCandidates(poolForRole(data.pools, r), r, data.attrs, data.thresholds, true, new Set())[0]?.key ?? ""]),
-      ),
-      enemy: {},
-      enemyArchetype: null,
-      goal: null,
-      locked: [],
-      includePlayable: false,
-      minGames: data.thresholds.minGames,
-      minWinRate: data.thresholds.minWinRate,
-    };
-    if (!savedId) return setInitial(fallback);
-    api<{ id: string; state: CompState }[]>(`/api/teams/${teamId}/saved?kind=comp`).then(
-      (rows) => setInitial(rows.find((r) => r.id === savedId)?.state ?? fallback),
-      () => setInitial(fallback),
-    );
-  }, [data, savedId, teamId]);
+  const saved = useSavedState<CompState>(teamId, "comp", savedId);
 
   if (error) return <p className="text-rose-400">{error}</p>;
-  if (!data || !initial) return <p className="text-slate-400">{t("comp.loading")}</p>;
+  if (!data || saved === undefined) return <p className="text-slate-400">{t("comp.loading")}</p>;
+  const initial: CompState = saved ?? {
+    picks: Object.fromEntries(
+      ROLES.map((r) => [r, roleCandidates(poolForRole(data.pools, r), r, data.attrs, data.thresholds, true, new Set())[0]?.key ?? ""]),
+    ),
+    enemy: {},
+    enemyArchetype: null,
+    goal: null,
+    locked: [],
+    includePlayable: false,
+    minGames: data.thresholds.minGames,
+    minWinRate: data.thresholds.minWinRate,
+  };
   return <CompLabBody key={savedId ?? "new"} data={data} initial={initial} teamId={teamId} />;
 }
 
@@ -91,11 +83,7 @@ function CompLabBody({ data, initial, teamId }: { data: CompData; initial: CompS
   const picks: Pick[] = ROLES.filter((r) => s.picks[r]).map((r) => ({ role: r, key: s.picks[r]! }));
   const enemy: Pick[] = ROLES.filter((r) => s.enemy[r]).map((r) => ({ role: r, key: s.enemy[r]! }));
   const ctx = scoreContext({ attrs: data.attrs, enemy: enemy.length >= 3 ? enemy : null, enemyArchetype: s.enemyArchetype, goal: s.goal });
-  const current = useMemo(
-    () => evaluate(picks, { attrs: data.attrs, pools: data.pools, thresholds }, ctx),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [JSON.stringify(picks), JSON.stringify(thresholds), JSON.stringify(ctx), data],
-  );
+  const current = evaluate(picks, { attrs: data.attrs, pools: data.pools, thresholds }, ctx);
   const enemyAnalysis = enemy.length >= 3 ? analyzeComp(enemy, data.attrs) : null;
 
   async function suggest() {

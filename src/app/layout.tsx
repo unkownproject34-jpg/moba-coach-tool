@@ -18,12 +18,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="tr" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
         <I18nProvider locale="tr">
-          <header className="border-b border-white/10">
+          <header className="border-b border-white/10 print:hidden">
             <div className="mx-auto flex max-w-7xl items-baseline gap-3 px-4 py-3">
               <Link href="/" className="text-lg font-semibold tracking-tight">
                 {tr.app.title}
               </Link>
               <span className="text-sm text-slate-400">{tr.app.subtitle}</span>
+              <Link href="/champions" className="ml-auto text-sm text-slate-400 hover:text-slate-200 print:hidden">
+                {tr.nav.champions}
+              </Link>
             </div>
           </header>
           <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">{children}</main>

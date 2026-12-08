@@ -259,8 +259,8 @@ function describe(original: EvaluatedComp, ev: EvaluatedComp, raw: { role: Role;
 
   const comfortScore = (e: EvaluatedComp) => e.comfort.reduce((s, c) => s + c.score, 0) / e.comfort.length;
   const comfortDelta = Math.round(comfortScore(ev) - comfortScore(original));
-  if (comfortDelta >= 5) improvements.push({ code: "COMFORT_UP", vars: { delta: comfortDelta } });
-  if (comfortDelta <= -5) regressions.push({ code: "COMFORT_DOWN", vars: { delta: -comfortDelta } });
+  if (comfortDelta > 0) improvements.push({ code: "COMFORT_UP", vars: { delta: comfortDelta } });
+  if (comfortDelta < 0) regressions.push({ code: "COMFORT_DOWN", vars: { delta: -comfortDelta } });
 
   return { ...ev, swaps, scoreDelta: ev.score.total - original.score.total, comfortDelta, improvements, regressions };
 }

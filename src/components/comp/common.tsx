@@ -72,12 +72,15 @@ export function ChampionInput({
   exclude?: Set<string>;
 }) {
   const name = useChampionName();
-  const [text, setText] = useState(value ? name(value) : "");
+  // Only half-typed text lives in state; otherwise show the localized name of `value`
+  // (so names appear as soon as the localized metadata arrives).
+  const [typing, setTyping] = useState<string | null>(null);
   const [prev, setPrev] = useState(value);
   if (prev !== value) {
     setPrev(value);
-    setText(value ? name(value) : "");
+    setTyping(null);
   }
+  const text = typing ?? (value ? name(value) : "");
   const list = useMemo(
     () =>
       champions
@@ -95,11 +98,12 @@ export function ChampionInput({
         placeholder={placeholder}
         onChange={(e) => {
           const v = e.target.value;
-          setText(v);
           const hit = list.find((c) => c.name.toLowerCase() === v.trim().toLowerCase() || c.key.toLowerCase() === v.trim().toLowerCase());
+          setTyping(hit ? null : v);
           if (hit) onChange(hit.key);
           else if (!v.trim()) onChange("");
         }}
+        onBlur={() => setTyping(null)}
       />
       <datalist id={`dl-${id}`}>
         {list.map((c) => (
@@ -362,7 +366,8 @@ export interface ExportSummary {
 }
 
 /** Draws a shareable PNG (for the team Discord) with champion icons from our same-origin proxy. */
-export async function exportPng(s: ExportSummary, champName: (k: string) => string, filename: string) {
+export async function exportPng(summary: ExportSummary, champName: (k: string) => string, filename: string) {
+  const s = { ...summary, sections: summary.sections.filter((x) => x.lines.length > 0) };
   const W = 900;
   const lineH = 22;
   const bodyLines = s.sections.reduce((n, sec) => n + 1 + sec.lines.length, 0);
@@ -469,4 +474,25 @@ export function SaveForm({
       <button className="btn">{done ? `✓ ${t("comp.save.done")}` : t("comp.save.button")}</button>
     </form>
   );
+}
+
+/**
+ * Loads a saved comp/draft state by id (?saved=…). undefined = still loading,
+ * null = nothing to load (no id, not found or failed) → caller uses its default.
+ */
+export function useSavedState<T>(teamId: string, kind: "comp" | "draft", savedId: string | null): T | null | undefined {
+  const [loaded, setLoaded] = useState<{ id: string; state: T | null } | null>(null);
+  useEffect(() => {
+    if (!savedId) return;
+    let alive = true;
+    api<{ id: string; state: T }[]>(`/api/teams/${teamId}/saved?kind=${kind}`).then(
+      (rows) => alive && setLoaded({ id: savedId, state: rows.find((r) => r.id === savedId)?.state ?? null }),
+      () => alive && setLoaded({ id: savedId, state: null }),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [teamId, kind, savedId]);
+  if (!savedId) return null;
+  return loaded?.id === savedId ? loaded.state : undefined;
 }

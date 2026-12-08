@@ -291,6 +291,7 @@ export const tr = {
     role: "Rol",
     enemyRole: "Rakip rolü (isteğe bağlı)",
     options: "Sıradaki seçim için seçenekler",
+    weights: "Puan = %50 konfor + %30 arketip uyumu + %20 hasar dengesi",
     optionsHint: "Tek bir \"doğru\" seçim yok — havuzdan birkaç seçenek ve nedenleri.",
     fit: "Uyum",
     balance: "Denge",

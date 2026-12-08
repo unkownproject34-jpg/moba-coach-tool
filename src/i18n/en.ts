@@ -260,6 +260,7 @@ export const en: Dictionary = {
     role: "Role",
     enemyRole: "Enemy role (optional)",
     options: "Options for the next pick",
+    weights: "Score = 50% comfort + 30% archetype fit + 20% damage balance",
     optionsHint: "There is no single \"correct\" pick — several options from your pools, with reasons.",
     fit: "Fit",
     balance: "Balance",

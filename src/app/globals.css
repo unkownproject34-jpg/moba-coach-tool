@@ -36,3 +36,23 @@ body {
 .td {
   @apply px-2 py-1.5 text-sm tabular-nums;
 }
+
+/* Print / "Save as PDF" for sharing a comp or draft summary. */
+@media print {
+  :root {
+    --background: #ffffff;
+    --foreground: #0b0f14;
+  }
+  .card {
+    @apply border-slate-300 bg-white break-inside-avoid;
+  }
+  .btn,
+  .btn-ghost,
+  nav {
+    display: none !important;
+  }
+  .text-slate-400,
+  .text-slate-500 {
+    color: #475569 !important;
+  }
+}

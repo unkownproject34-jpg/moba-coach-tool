@@ -8,6 +8,7 @@ import type { Dashboard } from "@/server/dashboard";
 import { analysisConfig } from "@/core/config";
 import { api, ChampionMetaProvider, errorText, useLabels, winRateClass, ApiError } from "./shared";
 import { PlayerPanel } from "./PlayerPanel";
+import { TeamNav } from "./comp/common";
 
 interface SyncJob {
   id: string;
@@ -109,6 +110,7 @@ function DashboardInner({ teamId }: { teamId: string }) {
 
   return (
     <div className="space-y-6">
+      <TeamNav teamId={dash.team.id} active="dashboard" />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Link href="/" className="text-sm text-slate-400 hover:text-slate-200">
