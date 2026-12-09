@@ -11,7 +11,7 @@ import { TeamNav } from "./common";
 
 interface SavedRow {
   id: string;
-  kind: "comp" | "draft";
+  kind: "comp" | "draft" | "brief";
   name: string;
   notes: string | null;
   tags: string[];
@@ -94,7 +94,7 @@ function SavedInner({ teamId }: { teamId: string }) {
               <span className="mr-auto text-xs text-slate-500">
                 {t("saved.updated", { when: new Date(r.updatedAt).toLocaleString(i18n.locale) })}
               </span>
-              <Link className="btn-ghost" href={`/teams/${teamId}/${r.kind === "comp" ? "comp-lab" : "draft"}?saved=${r.id}`}>
+              <Link className="btn-ghost" href={`/teams/${teamId}/${r.kind === "comp" ? "comp-lab" : r.kind === "brief" ? "builder" : "draft"}?saved=${r.id}`}>
                 {t("saved.open")}
               </Link>
               <button className="btn-ghost" onClick={() => duplicate(r.id)}>

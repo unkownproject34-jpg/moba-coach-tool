@@ -258,7 +258,7 @@ export function serializeBrief(brief: CompBrief): string {
 export const BRIEF_PRESETS: { id: string; nameKey: string; brief: Partial<CompBrief> }[] = [
   {
     id: "protect-carry",
-    nameKey: "brief.preset.protectCarry",
+    nameKey: "builder.preset.protectCarry",
     brief: {
       archetypes: { primary: "protect", secondary: "teamfight" },
       curve: "late",
@@ -270,7 +270,7 @@ export const BRIEF_PRESETS: { id: string; nameKey: string; brief: Partial<CompBr
   },
   {
     id: "early-dragon",
-    nameKey: "brief.preset.earlyDragon",
+    nameKey: "builder.preset.earlyDragon",
     brief: {
       archetypes: { primary: "engage", secondary: "pick" },
       curve: "early",
@@ -282,7 +282,7 @@ export const BRIEF_PRESETS: { id: string; nameKey: string; brief: Partial<CompBr
   },
   {
     id: "brawl-through-poke",
-    nameKey: "brief.preset.brawlThroughPoke",
+    nameKey: "builder.preset.brawlThroughPoke",
     brief: {
       archetypes: { primary: "engage", secondary: null },
       curve: "mid",

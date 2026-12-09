@@ -124,6 +124,36 @@ async function main() {
     await shot("dashboard.png");
     await open(`${base}/comp-lab`);
     await shot("comp-lab-input.png");
+    await open(`${base}/builder`);
+    // Apply the "early dragon" starting point and run the builder, so the shot shows results.
+    await evaluate(`(() => {
+      const sel = [...document.querySelectorAll("select")].find((x) => [...x.options].some((o) => o.value === "early-dragon"));
+      if (sel) { sel.value = "early-dragon"; sel.dispatchEvent(new Event("change", { bubbles: true })); }
+      const btn = [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Kompozisyon bul"));
+      if (btn) btn.click();
+      return Boolean(btn);
+    })()`);
+    await sleep(1500);
+    const found = await evaluate(`(() => {
+      const h = [...document.querySelectorAll("h2")].find((x) => /geçerli kompozisyon|bulunamadı/.test(x.textContent));
+      if (h) h.scrollIntoView({ block: "start" });
+      return h ? h.textContent : null;
+    })()`);
+    console.log("builder results heading:", found);
+    console.log("builder page errors:", await evaluate(`[...document.querySelectorAll(".text-rose-300, .text-amber-300")].map((x) => x.textContent).join(" | ")`));
+    await sleep(500);
+    await shot("builder.png");
+    // Optional hand-off check (writes a saved comp to the dev database): SCREENSHOT_CHECK_OPEN=1
+    if (process.env.SCREENSHOT_CHECK_OPEN === "1") {
+      await evaluate(`(() => {
+        const b = [...document.querySelectorAll("button")].find((x) => x.textContent.includes("Comp Lab'de aç"));
+        if (b) b.click();
+      })()`);
+      for (let i = 0; i < 40 && !(await evaluate('location.pathname.endsWith("/comp-lab")')); i++) await sleep(500);
+      await sleep(2000);
+      console.log("open in comp lab ->", await evaluate("location.pathname + location.search"));
+      console.log("comp lab shows picks:", await evaluate('document.body.innerText.includes("Renekton") || document.body.innerText.includes("Lee Sin")'));
+    }
     await open(`${base}/draft`);
     await shot("draft-board.png");
     await open(`${base}/saved`);

@@ -116,11 +116,12 @@ export function ChampionInput({
 
 // ---- navigation ---------------------------------------------------------------
 
-export function TeamNav({ teamId, active }: { teamId: string; active: "dashboard" | "compLab" | "draft" | "saved" | "reports" }) {
+export function TeamNav({ teamId, active }: { teamId: string; active: "dashboard" | "compLab" | "builder" | "draft" | "saved" | "reports" }) {
   const { t } = useI18n();
   const links = [
     ["dashboard", `/teams/${teamId}`],
     ["compLab", `/teams/${teamId}/comp-lab`],
+    ["builder", `/teams/${teamId}/builder`],
     ["draft", `/teams/${teamId}/draft`],
     ["saved", `/teams/${teamId}/saved`],
     ["reports", `/teams/${teamId}/reports`],
@@ -481,7 +482,7 @@ export function SaveForm({
  * Loads a saved comp/draft state by id (?saved=…). undefined = still loading,
  * null = nothing to load (no id, not found or failed) → caller uses its default.
  */
-export function useSavedState<T>(teamId: string, kind: "comp" | "draft", savedId: string | null): T | null | undefined {
+export function useSavedState<T>(teamId: string, kind: "comp" | "draft" | "brief", savedId: string | null): T | null | undefined {
   const [loaded, setLoaded] = useState<{ id: string; state: T | null } | null>(null);
   useEffect(() => {
     if (!savedId) return;

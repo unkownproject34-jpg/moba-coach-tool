@@ -2,6 +2,9 @@ import { guardTeam } from "@/server/auth/guard";
 import { connection } from "next/server";
 import { db } from "@/server/db";
 import { handleError, jsonError } from "@/server/http";
+import { allows } from "@/core/auth/roles";
+import { briefEnv, validateBrief } from "@/core/comp/brief";
+import { listChampions } from "@/server/champions";
 
 export async function GET(req: Request, ctx: RouteContext<"/api/teams/[id]/saved">) {
   await connection();
@@ -33,20 +36,31 @@ export async function POST(req: Request, ctx: RouteContext<"/api/teams/[id]/save
     if (b.duplicateOf) {
       const src = await db.savedComp.findFirst({ where: { id: b.duplicateOf, teamId: id } });
       if (!src) return jsonError("NOT_FOUND", 404);
+      if (src.kind === "brief" && !allows(g.value.role, "edit")) return jsonError("FORBIDDEN", 403);
       const copy = await db.savedComp.create({
         data: { teamId: id, kind: src.kind, name: `${src.name} (2)`, notes: src.notes, tags: src.tags, stateJson: src.stateJson },
       });
       return Response.json(copy, { status: 201 });
     }
-    if (!b.name?.trim() || !["comp", "draft"].includes(b.kind ?? "") || b.state === undefined) return jsonError("BAD_REQUEST", 400);
+    const kind = b.kind ?? "";
+    if (!b.name?.trim() || !["comp", "draft", "brief"].includes(kind) || b.state === undefined) return jsonError("BAD_REQUEST", 400);
+    // Brief templates are kept for the whole team: editing rights are needed, and the stored brief is validated and normalised.
+    let state: unknown = b.state;
+    if (kind === "brief") {
+      if (!allows(g.value.role, "edit")) return jsonError("FORBIDDEN", 403);
+      const champions = await listChampions(g.value.team.organizationId);
+      const v = validateBrief(b.state, briefEnv(Object.fromEntries(champions.map((c) => [c.key, c]))));
+      if (!v.ok) return Response.json({ error: "BRIEF_INVALID", errors: v.errors }, { status: 400 });
+      state = v.brief;
+    }
     const row = await db.savedComp.create({
       data: {
         teamId: id,
-        kind: b.kind!,
+        kind,
         name: b.name.trim().slice(0, 120),
         notes: b.notes?.trim() || null,
         tags: (b.tags ?? []).map((t) => t.trim().replace(/,/g, "")).filter(Boolean).join(","),
-        stateJson: JSON.stringify(b.state),
+        stateJson: JSON.stringify(state),
       },
     });
     return Response.json(row, { status: 201 });
