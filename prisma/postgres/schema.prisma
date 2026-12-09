@@ -48,6 +48,7 @@ model Team {
   shareLinks     ShareLink[]
   syncJobs       SyncJob[]
   savedComps     SavedComp[]
+  scrims    ScrimResult[]
 }
 
 model Player {
@@ -196,7 +197,7 @@ model Notification {
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   teamId     String
   team       Team      @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  /// FORM_DROP | GOAL_ACHIEVED | NEW_CHAMPION | INACTIVE | EARLY_SPIKE
+  /// FORM_DROP | GOAL_ACHIEVED | NEW_CHAMPION | INACTIVE | EARLY_SPIKE | COMP_UNLOCKED
   kind       String
   messageKey String
   varsJson   String
@@ -334,6 +335,7 @@ model SavedComp {
   updatedAt DateTime @updatedAt
 
   @@index([teamId, kind])
+  scrims     ScrimResult[]
 }
 
 // ---- Accounts (Better Auth core tables: names and shapes must stay as the library expects) ----
@@ -464,6 +466,121 @@ model DailyUsage {
   count  Int    @default(0)
 
   @@unique([userId, day, kind])
+}
+
+// ---- Aggregate dataset (Phase 2.6): anonymous high-elo games. No PUUIDs or names are stored here; the
+// data is shown only as aggregated stats (Riot policy). Team matches are never copied into it.
+
+model AggregateMatch {
+  id           String                 @id @default(cuid())
+  gameId       String                 @default("lol")
+  /// Provider match id, e.g. "TR1_1234567890". A game is stored once.
+  externalId   String                 @unique
+  platform     String
+  /// CHALLENGER | GRANDMASTER | MASTER: the ladder the game was found through.
+  tier         String
+  queueId      Int
+  /// "16.23", taken from gameVersion; the stats filter on this.
+  patch        String
+  gameVersion  String
+  durationSec  Int
+  /// Winning team side (100 or 200).
+  winnerSide   Int
+  /// "collector" = fetched from Riot; "team" = derived from a stored team match (not fetched again).
+  source       String
+  /// Whether a timeline was available (gold curve and objectives exist).
+  hasTimeline  Boolean                @default(false)
+  collectedAt  DateTime               @default(now())
+  participants AggregateParticipant[]
+  events       AggregateEvent[]
+  frames       AggregateFrame[]
+
+  @@index([platform, patch])
+  @@index([patch])
+}
+
+model AggregateParticipant {
+  id                String         @id @default(cuid())
+  matchId           String
+  match             AggregateMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  side              Int
+  role              String?
+  characterKey      String
+  win               Boolean
+  kills             Int
+  deaths            Int
+  assists           Int
+  cs                Int
+  goldEarned        Int
+  damageToChampions Int
+
+  @@index([matchId])
+  @@index([characterKey])
+}
+
+model AggregateEvent {
+  id          String         @id @default(cuid())
+  matchId     String
+  match       AggregateMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  /// DRAGON | HERALD | GRUB | BARON | TOWER
+  type        String
+  timestampMs Int
+  /// Side that took the objective (100 / 200).
+  side        Int
+
+  @@index([matchId])
+}
+
+model AggregateFrame {
+  id      String         @id @default(cuid())
+  matchId String
+  match   AggregateMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  minute  Int
+  side    Int
+  /// Total gold of the side at that minute.
+  gold    Int
+
+  @@unique([matchId, minute, side])
+}
+
+/// Games found by the collector, waiting to be fetched or derived from a stored team match.
+model AggregateQueue {
+  matchId  String   @id
+  platform String
+  tier     String
+  addedAt  DateTime @default(now())
+
+  @@index([platform, addedAt])
+}
+
+/// Singleton state of the collector: pause flag, daily request budget, discovery cursor.
+model AggregateCollector {
+  id            String    @id @default("singleton")
+  paused        Boolean   @default(false)
+  /// UTC day the request counter belongs to, e.g. "2026-12-09".
+  dayKey        String    @default("")
+  requestsToday Int       @default(0)
+  /// Discovery cursor per platform, e.g. {"TR1":{"tier":"CHALLENGER","index":0}}.
+  cursorJson    String    @default("{}")
+  lastRunAt     DateTime?
+  lastError     String?
+  updatedAt     DateTime  @updatedAt
+}
+
+/// A manual scrim result for a saved comp (Phase 2.6 Part 4). Team-internal; never in the aggregate dataset.
+model ScrimResult {
+  id          String    @id @default(cuid())
+  teamId      String
+  team        Team      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  savedCompId String
+  savedComp   SavedComp @relation(fields: [savedCompId], references: [id], onDelete: Cascade)
+  playedAt    DateTime
+  opponent    String
+  won         Boolean
+  notes       String?
+  createdAt   DateTime  @default(now())
+
+  @@index([teamId, savedCompId])
 }
 
 model InviteCode {

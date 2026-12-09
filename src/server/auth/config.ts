@@ -4,7 +4,7 @@ import "server-only";
 
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { db } from "@/server/db";
+import { db, dbKind } from "@/server/db";
 import { createAuthMiddleware, APIError } from "better-auth/api";
 import { hashPassword, LOGIN_RATE_LIMIT, verifyPassword } from "./policy";
 import { parseSignupMode } from "@/core/auth/signup";
@@ -31,7 +31,7 @@ function signupFields(body: unknown) {
 export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL ?? "http://localhost:3000",
   secret: process.env.BETTER_AUTH_SECRET,
-  database: prismaAdapter(db, { provider: "sqlite" }),
+  database: prismaAdapter(db, { provider: dbKind === "postgres" ? "postgresql" : "sqlite" }),
   emailAndPassword: {
     enabled: true,
     // No email verification and no reset emails yet; owners reset passwords from org settings.
