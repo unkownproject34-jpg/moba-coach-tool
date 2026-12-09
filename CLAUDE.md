@@ -66,13 +66,13 @@ Phase 4 needs a LoL slang glossary per language.
 
 ## Before deploying (known gaps from Phase 1 review)
 
-- ~~No authentication~~ — RESOLVED in Phase 2.5 Part A: email+password auth (Better Auth),
-  organizations with owner/coach/analyst/player roles, every API route guarded (401/403).
-  Still open before a public deploy: Part E (Postgres, worker, deploy docs).
-- Sync runs in-process; it will not survive serverless hosts (Vercel). Move to a worker/queue.
-- SQLite won't persist on serverless; switch to Postgres (schema is already portable).
-- Weekly goals assume UTC+3; make the timezone per team before other regions.
-- Champion attribute edits (`/api/champions/[key]`) are global, not per team; scope them to an org/team before multi-tenant use.
+- ~~No authentication~~ — RESOLVED in Part A: email+password auth (Better Auth), organizations with
+  owner/coach/analyst/player roles, every API route guarded (401/403), route sweep test in Part F.
+- ~~Sync runs in-process~~ — PARTLY RESOLVED in Part E: `npm run worker` runs the scheduler as its own process.
+  Still open: serverless hosts (Vercel) cannot run it; host the worker as a long-lived process.
+- OPEN: SQLite won't persist on serverless; switch to Postgres (schema is portable; no Postgres server was available to test migrations).
+- ~~Weekly goals assume UTC+3~~ — RESOLVED in Part E: per-team time zone (`Team.timezone`).
+- ~~Champion attribute edits are global~~ — RESOLVED in Part A: per-org overrides (`OrgChampionOverride`); the global seed is unchanged.
 
 ## Core principle: continuous soloQ monitoring of our own players (owner's requirement)
 
@@ -135,7 +135,7 @@ scripts/                      dev helpers (e.g. find sample Riot IDs via the API
 
 ## Commands
 
-`npm run dev` · `npm test` · `npm run build` · `npm run db:push` · `npm run sample-ids` · `npm run check:secrets`
+`npm run dev` · `npm run worker` · `npm test` · `npm run typecheck` · `npm run lint` · `npm run build` · `npm run db:push` · `npm run sample-ids` · `npm run check:secrets`
 
 ## Decisions
 
@@ -221,4 +221,10 @@ scripts/                      dev helpers (e.g. find sample Riot IDs via the API
   (drafts with `[bracketed]` fields for the operator to complete and a lawyer to review); `docs/deploy.md` with every
   env var. **Not done:** Postgres (no Postgres server was available to test migrations; schema still SQLite, `db push`);
   dropping `Team.lastVisitAt`/`seenAt` (data-loss step, needs explicit consent). Nothing deployed.
-- Part F: not started (tests for auth on every route, login rate limit, multi-account aggregation, README, screenshots, CLAUDE.md cleanup).
+- **Part F (tests, docs, cleanup): done.** Route sweep (`tests/routes-auth.test.ts`) calls every API handler: anonymous
+  requests get 401 on every guarded route, a signed-in player gets 403 on team routes. Three record routes (`goals/[goalId]`,
+  `saved/[savedId]`) looked up the record before the session check, so anonymous callers could tell existing ids (404 vs 401);
+  the session is now checked first. Password policy and the login rate limit live in `src/server/auth/policy.ts` (bcrypt cost 12,
+  10 logins per 10 min) with tests; `members.ts` uses the same hashing. README rewritten for Phase 2.5; privacy and terms
+  screenshots added. Signed-in screenshots were not refreshed (a headless browser cannot log in); the older ones are from earlier phases.
+- **Phase 2.5 status:** A, B, C, D, F done; E done except Postgres (open, needs a Postgres server to test). Discord still postponed.

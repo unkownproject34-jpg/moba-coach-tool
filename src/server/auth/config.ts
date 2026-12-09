@@ -4,10 +4,8 @@ import "server-only";
 
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import bcrypt from "bcryptjs";
 import { db } from "@/server/db";
-
-const BCRYPT_ROUNDS = 12;
+import { hashPassword, LOGIN_RATE_LIMIT, verifyPassword } from "./policy";
 
 export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL ?? "http://localhost:3000",
@@ -19,12 +17,12 @@ export const auth = betterAuth({
     requireEmailVerification: false,
     autoSignIn: true,
     password: {
-      hash: (password) => bcrypt.hash(password, BCRYPT_ROUNDS),
-      verify: ({ hash, password }) => bcrypt.compare(password, hash),
+      hash: (password) => hashPassword(password),
+      verify: ({ hash, password }) => verifyPassword(password, hash),
     },
   },
-  // Login attempts: at most 10 per 10 minutes per IP+path (stored in the database).
-  rateLimit: { enabled: true, window: 600, max: 10, storage: "database" },
+  // Login attempts: at most 10 per 10 minutes per IP+path (stored in the database). See policy.ts.
+  rateLimit: { enabled: true, ...LOGIN_RATE_LIMIT, storage: "database" },
   socialProviders: {},
 });
 

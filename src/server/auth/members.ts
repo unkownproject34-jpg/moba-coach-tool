@@ -1,9 +1,9 @@
 import "server-only";
 // Member management shared by the org routes. Owners create accounts with a temporary password.
 
-import bcrypt from "bcryptjs";
 import { db } from "@/server/db";
 import { auth } from "./config";
+import { hashPassword } from "./policy";
 
 export async function createMember(input: { email: string; name: string; password: string }) {
   const email = input.email.trim().toLowerCase();
@@ -17,7 +17,7 @@ export async function createMember(input: { email: string; name: string; passwor
 
 /** Owner-initiated password reset: replaces the credential password and signs the user out everywhere. */
 export async function resetPassword(userId: string, password: string) {
-  const hash = await bcrypt.hash(password, 12);
+  const hash = await hashPassword(password);
   const updated = await db.account.updateMany({ where: { userId, providerId: "credential" }, data: { password: hash } });
   if (updated.count === 0) return false;
   await db.session.deleteMany({ where: { userId } });
