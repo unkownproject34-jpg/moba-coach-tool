@@ -127,7 +127,20 @@ export function getTimeline(platform: string, matchId: string) {
   return riotGet<TimelineDto>(regionalFor(platform), `/lol/match/v5/matches/${enc(matchId)}/timeline`, `timeline ${matchId}`);
 }
 
-// ---- league-v4 (dev helper only: finding sample players) -------------------
+// ---- league-v4 ----------------------------------------------------------------
+// Top ladders for the aggregate collector; also used by scripts/sample-ids.ts.
+
+export type ApexTier = "CHALLENGER" | "GRANDMASTER" | "MASTER";
+const APEX_PATH: Record<ApexTier, string> = {
+  CHALLENGER: "challengerleagues",
+  GRANDMASTER: "grandmasterleagues",
+  MASTER: "masterleagues",
+};
+
+export function getApexLeague(platform: string, tier: ApexTier, queue = "RANKED_SOLO_5x5") {
+  return riotGet<LeagueListDto>(platform.toLowerCase(), `/lol/league/v4/${APEX_PATH[tier]}/by-queue/${queue}`, `${tier.toLowerCase()} league`);
+}
+
 
 export function getChallengerLeague(platform: string, queue = "RANKED_SOLO_5x5") {
   return riotGet<LeagueListDto>(platform.toLowerCase(), `/lol/league/v4/challengerleagues/by-queue/${queue}`, "challenger league");

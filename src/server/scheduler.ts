@@ -12,6 +12,7 @@ import { isSyncDue } from "@/core/schedule";
 import { FIXTURE_PREFIX } from "@/games/lol/ingest";
 import { checkInactive } from "./notify/alerts";
 import { runWeeklyReports } from "./reports";
+import { runAggregateTick } from "./aggregate/collector";
 
 /** Stored-data tasks that need no Riot call: inactivity alerts and the Monday weekly reports. */
 const INACTIVE_CHECK_EVERY_MS = 30 * 60_000;
@@ -55,6 +56,8 @@ export async function runTick(now = new Date()): Promise<void> {
     const queued = await runSchedulerTick(now);
     if (queued.length) console.log(`[scheduler] queued auto sync for ${queued.length} team(s)`);
     await runNotificationTick(now);
+    // Aggregate dataset (Phase 2.6): off unless AGGREGATE_COLLECT=true; yields to team syncs.
+    await runAggregateTick(now);
   } catch (e) {
     console.error("[scheduler] tick failed:", e instanceof Error ? e.message : e);
   } finally {

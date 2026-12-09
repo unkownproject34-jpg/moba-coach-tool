@@ -648,6 +648,27 @@ export const tr = {
     saved: "Kaydedildi",
     count: "{n} şampiyon",
   },
+  admin: {
+    aggregate: {
+      title: "Veri seti",
+      intro: "Yüksek ELO maçlarının anonim toplu verisi. Hiçbir veri kişi bazında gösterilmez.",
+      enabled: "Toplayıcı açık",
+      disabled: "Toplayıcı kapalı (AGGREGATE_COLLECT=true ile açılır)",
+      paused: "· duraklatıldı",
+      pause: "Duraklat",
+      resume: "Devam et",
+      budget: "Bugün {used} / {budget} Riot isteği",
+      lastRun: "Son çalışma: {date}",
+      lastError: "Son hata: {error}",
+      stored: "Saklanan maçlar: {n} (yamalar: {patches})",
+      empty: "Henüz veri yok.",
+      platform: "Platform",
+      patch: "Yama",
+      games: "Maç",
+      queued: "Kuyrukta",
+      source: { collector: "toplayıcı", team: "takım maçı (yeniden kullanıldı)" },
+    },
+  },
 };
 
 type Widen<T> = { [K in keyof T]: T[K] extends string ? string : Widen<T[K]> };
