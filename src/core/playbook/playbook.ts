@@ -2,6 +2,7 @@
 // so no table is needed for it. Player notes are team-internal: they are removed before any share.
 
 import { rateStat, type RateStat } from "@/core/aggregate/stats";
+import { ROLES, type Role } from "@/core/types";
 
 export const PLAYBOOK_TEXT_FIELDS = ["level1Plan", "earlyObjectives", "winConditions", "powerSpikes"] as const;
 export type PlaybookTextField = (typeof PLAYBOOK_TEXT_FIELDS)[number];
@@ -101,4 +102,10 @@ export function prefill(input: PrefillInput): Suggestion[] {
 export function scrimRecord(results: { won: boolean }[], minSample = 5): { n: number; wins: number; stat: RateStat } {
   const wins = results.filter((r) => r.won).length;
   return { n: results.length, wins, stat: rateStat(wins, results.length, minSample) };
+}
+
+/** Saved comps store picks as a role-keyed record (Comp Lab's shape); analysis wants an ordered list. */
+export function picksFromRecord(rec: Partial<Record<Role, string>> | undefined | null): { role: Role; key: string }[] {
+  if (!rec) return [];
+  return ROLES.filter((r) => rec[r]).map((r) => ({ role: r, key: rec[r]! }));
 }

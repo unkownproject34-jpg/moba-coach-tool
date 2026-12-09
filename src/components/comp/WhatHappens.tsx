@@ -80,7 +80,7 @@ export function WhatHappens({ teamId, picks, archetype, lazy = false }: { teamId
     );
   }
   if (error) return <p className="text-sm text-rose-300">{error}</p>;
-  if (!report) return <p className="text-sm text-slate-400">{t("common.loading")}</p>;
+  if (!report) return <p className="text-sm text-slate-400">{t("comp.loading")}</p>;
   const minSample = report.minSample;
   const empty = report.sides === 0;
 

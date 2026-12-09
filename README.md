@@ -151,6 +151,35 @@ With `ANTHROPIC_API_KEY` set, the text box turns a sentence into a brief (`claud
 
 Brief templates are saved per team and re-run after every sync. A template that becomes valid sends a `COMP_UNLOCKED` notification (switchable like the other alerts) and is listed in the weekly report. Its status shows which single champion, added to one player's pool, would unlock or improve it. Those hints are hypothetical: they assume the player mains the champion.
 
+## Aggregate dataset and "what happens" (Phase 2.6)
+
+**Not a prediction.** Every number is a count over past games, shown with its sample size (n) and a 95% Wilson
+interval. A number below the minimum sample (30 games; 15 for duos and lane matchups) is hidden and the report says
+"not enough data". Between the minimum and twice the minimum a low-confidence badge is shown.
+
+- **Aggregate dataset.** A worker collector reads recent ranked solo games of the challenger, grandmaster and master
+  ladders, per platform (`AGGREGATE_PLATFORMS`, default `TR1,EUW1,KR`). It is off until `AGGREGATE_COLLECT=true`.
+  Stored games are anonymous: no PUUIDs, names or raw payloads, only side, role, champion, objectives with their minute,
+  and team gold per minute. A game already stored from a team sync is derived from the database and never fetched
+  again. Riot requests per UTC day are capped by `AGGREGATE_DAILY_REQUESTS` (default 1500). The collector yields to
+  team syncs and stops on 401/403 like the scheduler.
+- **Owner page** `/admin/aggregate` (owner of any organization): stored games per platform and patch, queue, today's
+  request count, last error, pause and resume.
+- **Similar games** (Comp Lab, draft board, Comp Builder): archetype vs archetype, duo synergies (BOT+SUPPORT,
+  MID+JUNGLE, JUNGLE+SUPPORT, TOP+JUNGLE), lane matchups against the enemy champion, and each champion inside the
+  archetype. The default patch window is the newest two patches.
+- **What happens**: gold lead at 5 to 30 minutes for wins and losses; win rate by game length; first dragon, herald or
+  grubs, tower and baron; comeback and throw rates; the most common objective order in wins. Team-internal games (at
+  least two of our tracked players on one side) are shown separately.
+- **Team playbook** (`/teams/[id]/playbook`): the game plan of a saved comp (level-1 plan, early objectives, win
+  conditions, power spikes), player notes and scrim results. Pre-fill suggestions come from our data and are written
+  only when you save. Player notes are team-internal and are removed from every share link.
+
+How long the collector needs: the scheduler ticks every minute and a busy tick makes about 45 Riot requests, so the
+default daily budget (1500) is used up in about 30 to 40 busy minutes per UTC day. That gives roughly 600 to 700 new games a
+day across the three platforms (about two requests per game, plus match-id lists), so a few thousand games per patch take
+about a week. Exact five-champion comps are rare even then, so the archetype and per-role views are the most useful early on.
+
 ## Tests and checks
 
 ```bash

@@ -50,7 +50,7 @@ export function AggregateAdmin() {
   }
 
   if (error) return <p className="card text-rose-300">{error}</p>;
-  if (!status) return <p className="text-slate-400">{t("common.loading")}</p>;
+  if (!status) return <p className="text-slate-400">{t("comp.loading")}</p>;
 
   const total = status.games.reduce((n, g) => n + g.count, 0);
   const patches = [...new Set(status.games.map((g) => g.patch).filter(Boolean))];
