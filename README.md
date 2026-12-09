@@ -1,50 +1,49 @@
 # MOBA Coach Tool
 
-An analysis tool for esports coaches. **Phase 1** is a League of Legends team dashboard:
-the coach enters five Riot IDs (`GameName#TAG`) and gets, for each player:
+An analysis tool for esports coaches. The first game is League of Legends. The UI is in Turkish
+(English dictionary included); the data model is game-agnostic so other MOBAs can be added later.
+
+The coach enters a player's Riot ID **once**. The tool then keeps checking that player's soloQ games
+automatically and shows, per player:
 
 - **Recent matches** (last 20 / 30 / 50): KDA, CS/min, vision score, win rate and role
-- **Real champion pool**: champions with 10+ games and 50%+ win rate in the last 30 days
-  (all three thresholds can be changed per team)
+- **Real champion pool**: champions with enough games and a good win rate in the last 30 days
+  (thresholds per team)
 - **Form tracking**: last 7 days vs. the previous 30 days, with a warning on a clear drop
-  in win rate, KDA or CS/min
-- **Early game**: deaths before 15:00 from match timelines (per game, by minute, solo deaths,
-  average first death time)
-- **Weekly goals** the coach sets and tracks per player (e.g. "15 games on Rell")
+- **Early game**: deaths before 15:00 from match timelines
+- **Weekly goals** the coach sets and tracks per player
+- **Multiple accounts** per player (smurfs, alts), each on its own server
+- **What's new** since the last visit: new games, form changes, new champions, goal progress
 
-**Phase 2 — Comp Lab** builds on the same data:
+**Team level**
+
+- **Notifications** in the app for form drops, achieved goals, new champions, early-death spikes and
+  inactive players; each kind can be switched off per team
+- **Weekly report** every Monday 10:00 (team time): numbers per player and team, optional Claude summary
+- **Read-only share links** for a player, a saved comp or a weekly report, revocable at any time
+- **Per-team time zone** (default Europe/Istanbul) for goals, reports and alerts
+
+**Comp Lab** (analysis of a planned comp)
 
 - **Champion database** (`/champions`): damage type, range, scaling, flex roles and nine 0–3
-  attributes (frontline, engage, peel, poke, waveclear, hard CC, mobility, split-push, objective
-  control) for every champion. Values are seeded; coach edits override them and can be reset.
-  Champions new in Data Dragon show up automatically, empty and flagged "needs review".
-- **Comp analysis** for any five champions: archetype (engage, pick, poke/siege, protect the
-  carry, split-push, teamfight) with confidence, AD/AP split, frontline, engage, peel,
-  waveclear, power curve, red flags, win conditions, power spikes, and each player's comfort on
-  their pick (30/90-day games, win rate, KDA; main / comfortable / playable / not in pool).
-- **Alternatives**: 2–3 options built only from each player's real pool (team thresholds,
-  adjustable per analysis; optional "playable" toggle), with locked picks, an optional enemy
-  comp or archetype and an optional goal. Each option lists swaps, new archetype, what improves,
-  what gets worse, comfort impact and a score breakdown against the original — no hidden numbers.
-- **Draft board**: tournament pick/ban order (5 bans + 5 picks per side), live analysis, and
-  several next-pick options per open role with the reason for each score.
-- **Saved comps and drafts** with name, notes and tags (open, duplicate, delete), plus a PNG
-  summary for the team Discord and a print / "Save as PDF" layout.
+  attributes for every champion. Seeded values; coach edits override them and can be reset.
+- **Comp analysis** for any five champions: archetype with confidence, AD/AP split, frontline, engage,
+  peel, power curve, red flags, win conditions, and each player's comfort on their pick.
+- **Alternatives**: 2–3 options built only from each player's real pool, with swaps, trade-offs and a
+  score breakdown. The tool never picks for the coach.
+- **Draft board**: tournament pick/ban order, live analysis and several next-pick options per role.
+- **Saved comps and drafts**, PNG export and print / "Save as PDF".
 
-The tool never picks for the coach: it always shows several options with their trade-offs.
+Data comes **only from the official Riot API** (account-v1, match-v5, match timelines). Champion names
+and icons come from Riot's Data Dragon CDN. Scraping other sites is not used.
 
-The UI is in Turkish and built with i18n so other languages can be added. The data model is
-game-agnostic so other MOBAs and later modules (comp suggestions, minimap replays, ward heatmaps,
-voice-comms analysis) can be added. See [CLAUDE.md](CLAUDE.md) for architecture and decisions.
-
-Data comes **only from the official Riot API** (account-v1, match-v5, match timelines). Champion
-names and icons come from Riot's official Data Dragon CDN. Champion attributes are our own
-seed values, editable by the coach.
+See [CLAUDE.md](CLAUDE.md) for architecture and decisions, and [docs/deploy.md](docs/deploy.md) for
+deployment.
 
 ## Requirements
 
 - Node.js 20.19+ (tested with Node 26)
-- A Riot Games API key from <https://developer.riotgames.com> (free development keys expire every 24 hours)
+- A Riot Games API key from <https://developer.riotgames.com> (development keys expire every 24 hours)
 
 ## Install
 
@@ -54,8 +53,8 @@ cd moba-coach-tool
 npm install
 ```
 
-npm 11+ blocks dependency install scripts by default. If `npm install` warns about it, allow
-the native builds this project needs, then rebuild:
+npm 11+ blocks dependency install scripts by default. If `npm install` warns about it, allow the native
+builds this project needs, then rebuild:
 
 ```bash
 npm install-scripts approve better-sqlite3 esbuild prisma @prisma/engines
@@ -68,15 +67,19 @@ npm rebuild
 cp .env.example .env
 ```
 
-Then edit `.env`:
+The important variables (the full list with defaults is in [docs/deploy.md](docs/deploy.md)):
 
 | Variable | Meaning |
 | --- | --- |
 | `RIOT_API_KEY` | Your Riot API key (`RGAPI-…`). **Never commit it.** `.env` is git-ignored. |
-| `RIOT_PLATFORM` | Default server for new teams, e.g. `TR1` (default), `EUW1`, `KR`. Regional routing is derived automatically (TR1 → `europe`). |
-| `RIOT_REGION` | Optional override for regional routing (`europe`, `americas`, `asia`, `sea`). |
-| `RIOT_RATE_LIMITS` | Rate limits as `count:seconds` pairs. Dev key: `20:1,100:120`. Raise it for a production key. |
-| `DATABASE_URL` | SQLite file, default `file:./dev.db`. |
+| `RIOT_PLATFORM` | Default server for new teams, e.g. `TR1`, `EUW1`, `KR`. Regional routing is derived automatically. |
+| `RIOT_RATE_LIMITS` | Rate limits as `count:seconds` pairs. Dev key: `20:1,100:120`. |
+| `DATABASE_URL` | SQLite file, default `file:./dev.db`. Postgres is not switched yet. |
+| `BETTER_AUTH_SECRET` | Signs sessions. Generate with `openssl rand -base64 32`. |
+| `BETTER_AUTH_URL` | Public base URL, default `http://localhost:3000`. |
+| `AUTO_SYNC` / `AUTO_SYNC_INTERVAL_MINUTES` | Automatic soloQ sync on/off and interval (default on, 30 min). |
+| `EMBEDDED_SCHEDULER` | `off` when `npm run worker` runs as a separate process. |
+| `ANTHROPIC_API_KEY` | Optional. Claude explanations and weekly summaries (anonymised numbers only). Without it, templates are used. |
 
 When your development key expires, generate a new one, paste it into `.env` and restart the server.
 
@@ -87,29 +90,47 @@ npm run db:push    # create/update the SQLite database
 npm run dev        # http://localhost:3000
 ```
 
-1. Create a team with up to five Riot IDs (plus optional substitutes) and pick roles.
-2. On the dashboard, choose how many matches to load and click **Maçları güncelle**.
-   The first sync can take several minutes with a development key (100 requests per 2 minutes);
-   later syncs only fetch new matches. Matches are cached in the database and never fetched twice.
+1. Open the app and **sign up**. The first user who creates an organization owns it.
+2. Create a team, then add players by Riot ID (five starters plus optional substitutes, with roles).
+   Add alternative accounts from a player's panel.
+3. The first sync can take several minutes with a development key; later syncs fetch only new matches.
+   Matches are stored in the database and never fetched twice.
+4. Invite coaches, analysts and players from the organization settings. Roles are owner, coach,
+   analyst and player; players cannot see team dashboards.
 
-No key yet? `npm run demo:seed` adds a synthetic team ("FIXTURE", with realistic champion pools, a
-thin support pool and a flex pick) to explore the dashboard and Comp Lab; `npm run demo:clean`
-removes it.
+No key yet? `npm run demo:seed` adds a synthetic team ("FIXTURE") to explore the dashboard and Comp
+Lab; `npm run demo:clean` removes it.
+
+### Automatic sync and the worker
+
+With `npm run dev` the scheduler runs inside the web process. For a deployment with a separate process:
+
+```bash
+npm run worker     # automatic sync, inactivity alerts and weekly reports
+```
+
+Set `EMBEDDED_SCHEDULER=off` on the web process when the worker runs, so the work is not done twice.
 
 ### Comp Lab
 
-From a team dashboard use the tabs **Comp Lab**, **Draft tahtası** (draft board) and
-**Kayıtlılar** (saved). The champion database is linked in the header (`/champions`).
-Everything is computed from your stored match data; no extra Riot calls are made.
+From a team dashboard use the tabs **Comp Lab**, **Draft tahtası** (draft board) and **Kayıtlılar**
+(saved). Everything is computed from stored match data; no extra Riot calls are made.
 
-Optional: set `ANTHROPIC_API_KEY` in `.env` to add a short Claude-written explanation to each
-alternative. Without it, a templated explanation is shown and every feature works the same.
-Only champion names, roles, archetypes and scores are sent, never player names.
+Optional: set `ANTHROPIC_API_KEY` to add a short Claude-written explanation to each alternative. Only
+champion names, roles, archetypes and scores are sent, never player names.
 
 | Comp Lab | Alternatives | Draft board |
 | --- | --- | --- |
 | ![Comp Lab input](docs/screenshots/comp-lab-input.png) | ![Alternatives](docs/screenshots/comp-lab-alternatives.png) | ![Draft board](docs/screenshots/draft-board.png) |
 | ![Analysis](docs/screenshots/comp-lab-analysis.png) | ![Saved](docs/screenshots/saved.png) | ![Champion database](docs/screenshots/champions.png) |
+
+Public pages:
+
+| Privacy policy (draft) | Terms of use (draft) |
+| --- | --- |
+| ![Privacy](docs/screenshots/privacy.png) | ![Terms](docs/screenshots/terms.png) |
+
+The legal pages are drafts. Their `[bracketed]` fields must be filled in and reviewed before launch.
 
 Need real Riot IDs to try it with? This prints the top of the challenger ladder on your platform:
 
@@ -117,14 +138,18 @@ Need real Riot IDs to try it with? This prints the top of the challenger ladder 
 npm run sample-ids
 ```
 
-## Other commands
+## Tests and checks
 
 ```bash
-npm test               # unit tests (analytics, comp engine, rate limiter, Riot client, mapping, i18n)
+npm test               # unit and route tests (auth on every route, analytics, comp engine, notifications, i18n, …)
 npm run lint
+npm run typecheck      # or: npx tsc --noEmit
 npm run build && npm start
-npm run check:secrets  # scan the staged diff for keys/tokens (also run by the pre-commit hook)
+npm run check:secrets  # scan the staged diff for keys and tokens
 ```
+
+The route sweep (`tests/routes-auth.test.ts`) calls every API handler: anonymous requests must get 401,
+and a signed-in player must get 403 on team routes. Public routes are listed explicitly in that test.
 
 To enable the pre-commit secret check in your clone:
 
@@ -135,13 +160,15 @@ printf '#!/bin/sh\nexec node scripts/check-secrets.mjs\n' > .git/hooks/pre-commi
 ## Project layout
 
 ```
-src/core/                  game-agnostic types, config and analytics
+src/core/                  game-agnostic types, config, analytics, notification rules, weekly report, time zones
 src/core/comp/             comp analysis, comfort, alternatives, draft (pure, unit tested)
 src/games/lol/riot/        the single Riot API client (rate-limited queue, 429 handling)
 src/games/lol/             routing, DTO mapping, ingest
-src/server/                database, sync jobs, dashboard builder, champion DB, pools, Claude explanations
-src/games/lol/championSeed.ts  seeded champion attributes
+src/server/                database, auth and guards, sync jobs, dashboard, notifications, reports, sharing, scheduler
+src/app/                   pages and API routes (every route except public ones is guarded)
+src/components/            UI components
 src/i18n/                  Turkish (default) and English dictionaries
-src/app/, src/components/  pages, API routes and UI
-prisma/schema.prisma       data model (SQLite now, Postgres-ready)
+prisma/schema.prisma       data model (SQLite now; Postgres planned, see docs/deploy.md)
+scripts/worker.ts          standalone scheduler process
+docs/deploy.md             deployment guide and environment variables
 ```

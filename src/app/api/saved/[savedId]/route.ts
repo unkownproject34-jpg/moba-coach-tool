@@ -1,8 +1,10 @@
-import { guardTeam } from "@/server/auth/guard";
+import { getViewer, guardTeam } from "@/server/auth/guard";
 import { db } from "@/server/db";
 import { handleError, jsonError } from "@/server/http";
 
 export async function PATCH(req: Request, ctx: RouteContext<"/api/saved/[savedId]">) {
+  // Authenticate before touching the database, so anonymous callers cannot probe which ids exist.
+  if (!(await getViewer(req))) return jsonError("UNAUTHORIZED", 401);
   const { savedId } = await ctx.params;
   const row = await db.savedComp.findUnique({ where: { id: savedId }, select: { teamId: true } });
   if (!row) return jsonError("NOT_FOUND", 404);
@@ -28,6 +30,8 @@ export async function PATCH(req: Request, ctx: RouteContext<"/api/saved/[savedId
 
 /** Coach deletes one of their saved comps/drafts from the list. */
 export async function DELETE(_req: Request, ctx: RouteContext<"/api/saved/[savedId]">) {
+  // Authenticate before touching the database, so anonymous callers cannot probe which ids exist.
+  if (!(await getViewer(_req))) return jsonError("UNAUTHORIZED", 401);
   const { savedId } = await ctx.params;
   const row = await db.savedComp.findUnique({ where: { id: savedId }, select: { teamId: true } });
   if (!row) return jsonError("NOT_FOUND", 404);
