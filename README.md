@@ -163,7 +163,7 @@ interval. A number below the minimum sample (30 games; 15 for duos and lane matc
   and team gold per minute. A game already stored from a team sync is derived from the database and never fetched
   again. Riot requests per UTC day are capped by `AGGREGATE_DAILY_REQUESTS` (default 1500). The collector yields to
   team syncs and stops on 401/403 like the scheduler.
-- **Owner page** `/admin/aggregate` (owner of any organization): stored games per platform and patch, queue, today's
+- **Platform admin page** `/admin/aggregate` (platform admins only, listed in `PLATFORM_ADMIN_EMAILS`; organization owners are refused): stored games per platform and patch, queue, today's
   request count, last error, pause and resume.
 - **Similar games** (Comp Lab, draft board, Comp Builder): archetype vs archetype, duo synergies (BOT+SUPPORT,
   MID+JUNGLE, JUNGLE+SUPPORT, TOP+JUNGLE), lane matchups against the enemy champion, and each champion inside the

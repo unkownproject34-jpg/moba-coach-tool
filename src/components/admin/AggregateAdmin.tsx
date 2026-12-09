@@ -1,5 +1,5 @@
 "use client";
-// Owner page for the aggregate dataset: what is stored per platform and patch, and collector status.
+// Platform admin page for the aggregate dataset: what is stored per platform and patch, and collector status.
 
 import { useEffect, useState } from "react";
 import { useI18n } from "@/i18n";
