@@ -51,6 +51,16 @@ export const analysisConfig = {
     minSampleDuo: 15,
     /** Patches a stats view uses unless the filter says otherwise: current + previous. */
     defaultPatchCount: 2,
+    /** "What happens" (Phase 2.6 Part 3). Gold lead is per side; comeback and throw use the 15-minute lead. */
+    happens: {
+      goldMinutes: [5, 10, 15, 20, 25, 30],
+      earlyMaxSec: 25 * 60,
+      lateMinSec: 35 * 60,
+      comebackGold: 1000,
+      firstAtMinute: 15,
+      /** A side is "similar" when it has this many of the comp champions in their roles (or all, if fewer). */
+      minRoleMatch: 3,
+    },
   },
 
   /** "What's new since last visit". */
