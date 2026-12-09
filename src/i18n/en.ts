@@ -600,4 +600,18 @@ export const en: Dictionary = {
       source: { collector: "collector", team: "team match (reused)" },
     },
   },
+  whatHappens: {
+    open: "What happens (similar games)",
+    title: "What happens (similar games)",
+    notPrediction: "This is not a prediction: results of similar past high-elo games. Each number shows its sample size (n) and a 95% interval.",
+    noSimilar: "No similar games found for this comp.",
+    notEnough: "not enough data (n={n})",
+    lowConfidence: "low confidence",
+    gold: { title: "Gold lead (average, + = ahead)", minute: "Minute", wins: "Won games", losses: "Lost games" },
+    length: { title: "Win rate by game length", early: "Early (<25 min)", mid: "Mid (25–35 min)", late: "Late (35+ min)" },
+    first: { title: "First objectives", objective: "Objective", wins: "Won games", losses: "Lost games", note: "Rate: how often this side took the first of that objective. Next to it: the average time it was taken." },
+    comeback: { title: "Comeback and throw", comeback: "Behind at 15 min, still won", throw: "Ahead at 15 min, still lost" },
+    order: { title: "Objective order in won games", none: "Not enough data." },
+    internal: { title: "Our own games", note: "Only games of our tracked players: at least two of them ran these champions on one side." },
+  },
 };

@@ -1,6 +1,7 @@
 "use client";
 
 import { useParams, useSearchParams } from "next/navigation";
+import { WhatHappens } from "./WhatHappens";
 import { useState } from "react";
 import { useI18n } from "@/i18n";
 import { ROLES, type Role } from "@/core/types";
@@ -295,6 +296,7 @@ function CompLabBody({ data, initial, teamId }: { data: CompData; initial: CompS
           </div>
         </div>
         {picks.length > 0 && <CompAnalysisView analysis={current.analysis} comfort={current.comfort} thresholds={thresholds} />}
+        {picks.length > 0 && <WhatHappens teamId={teamId} picks={picks} archetype={current.analysis.primary} />}
       </section>
 
       {result && (

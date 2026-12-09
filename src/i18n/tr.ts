@@ -669,6 +669,20 @@ export const tr = {
       source: { collector: "toplayıcı", team: "takım maçı (yeniden kullanıldı)" },
     },
   },
+  whatHappens: {
+    open: "Ne oluyor? (benzer oyunlar)",
+    title: "Ne oluyor? (benzer oyunlar)",
+    notPrediction: "Bu bir tahmin değil: benzer geçmiş yüksek ELO oyunlarının sonuçları. Her sayının yanında örnek sayısı (n) ve %95 aralığı var.",
+    noSimilar: "Bu kompozisyona benzer oyun bulunamadı.",
+    notEnough: "yeterli veri yok (n={n})",
+    lowConfidence: "düşük güven",
+    gold: { title: "Altın farkı (ortalama, takımın önü +)", minute: "Dakika", wins: "Kazanılan oyunlar", losses: "Kaybedilen oyunlar" },
+    length: { title: "Oyun süresine göre kazanma oranı", early: "Erken (<25 dk)", mid: "Orta (25–35 dk)", late: "Geç (35+ dk)" },
+    first: { title: "İlk objektifler", objective: "Objektif", wins: "Kazanılan oyunlar", losses: "Kaybedilen oyunlar", note: "Oran: bu objektifin ilkini alan taraf. Yanında: ortalama alınma zamanı." },
+    comeback: { title: "Geri dönüş ve boşa harcama", comeback: "15. dakikada geride, yine de kazandı", throw: "15. dakikada önde, yine de kaybetti" },
+    order: { title: "Kazanan tarafların objektif sırası", none: "Yeterli veri yok." },
+    internal: { title: "Kendi maçlarımız", note: "Yalnızca takımınızın izlediği oyuncuların maçları: en az iki oyuncu aynı tarafta bu şampiyonları oynadı." },
+  },
 };
 
 type Widen<T> = { [K in keyof T]: T[K] extends string ? string : Widen<T[K]> };

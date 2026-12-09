@@ -1,6 +1,7 @@
 "use client";
 
 import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { WhatHappens } from "./WhatHappens";
 import { useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "@/i18n";
 import { ROLES } from "@/core/types";
@@ -344,12 +345,13 @@ function CompBuilderInner({ teamId }: { teamId: string }) {
       {message && <p className="text-sm text-slate-300">{message}</p>}
 
       {/* Results */}
-      {built && <Results built={built} busy={busy} onOpen={openIn} />}
+      {built && <Results teamId={teamId} built={built} busy={busy} onOpen={openIn} />}
     </div>
   );
 }
 
-function Results({ built, busy, onOpen }: { built: Built; busy: boolean; onOpen: (kind: "comp" | "draft", c: BuiltComp, b: CompBrief) => void }) {
+function Results({ teamId, built, busy, onOpen }: {
+  teamId: string; built: Built; busy: boolean; onOpen: (kind: "comp" | "draft", c: BuiltComp, b: CompBrief) => void }) {
   const { t } = useI18n();
   const { result, brief } = built;
   if (result.comps.length === 0) {
@@ -366,7 +368,10 @@ function Results({ built, busy, onOpen }: { built: Built; busy: boolean; onOpen:
             <h3 className="text-sm font-medium text-slate-300">{t("builder.results.closest")}</h3>
             <div className="grid gap-4 md:grid-cols-3">
               {result.closest.map((c, i) => (
-                <ResultCard key={i} comp={c} index={i} brief={brief} busy={busy} onOpen={onOpen} />
+                <div key={i} className="space-y-2">
+                  <ResultCard comp={c} index={i} brief={brief} busy={busy} onOpen={onOpen} />
+                  <WhatHappens teamId={teamId} picks={c.picks} archetype={brief.archetypes.primary} lazy />
+                </div>
               ))}
             </div>
           </>
@@ -379,7 +384,10 @@ function Results({ built, busy, onOpen }: { built: Built; busy: boolean; onOpen:
       <h2 className="font-medium">{t("builder.results.count", { n: result.ranked.length, shown: result.comps.length })}</h2>
       <div className="grid gap-4 md:grid-cols-3">
         {result.comps.map((c, i) => (
-          <ResultCard key={i} comp={c} index={i} brief={brief} busy={busy} onOpen={onOpen} />
+          <div key={i} className="space-y-2">
+                  <ResultCard comp={c} index={i} brief={brief} busy={busy} onOpen={onOpen} />
+                  <WhatHappens teamId={teamId} picks={c.picks} archetype={brief.archetypes.primary} lazy />
+                </div>
         ))}
       </div>
     </section>
