@@ -19,7 +19,8 @@
     "check:secrets": "node scripts/check-secrets.mjs",
     "demo:seed": "tsx scripts/demo-fixture.ts",
     "demo:clean": "tsx scripts/demo-fixture.ts clean",
-    "demo:user": "tsx --conditions=react-server scripts/demo-user.ts"
+    "demo:user": "tsx --conditions=react-server scripts/demo-user.ts",
+    "admin:create": "tsx --conditions=react-server scripts/create-platform-admin.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",

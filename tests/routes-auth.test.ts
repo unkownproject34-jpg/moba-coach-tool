@@ -46,7 +46,8 @@ vi.mock("@/server/db", () => {
 
 const modules = import.meta.glob("../src/app/api/**/route.ts", { eager: true }) as Record<string, Record<string, unknown>>;
 
-const PUBLIC = ["/api/auth/", "/api/icon/", "/api/meta/", "/api/status/", "/api/share/"];
+// /api/health is the host probe: it returns only { ok } and never team data.
+const PUBLIC = ["/api/auth/", "/api/icon/", "/api/meta/", "/api/status/", "/api/share/", "/api/health"];
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 
 function ctxFor(id = "t1") {

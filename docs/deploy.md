@@ -39,6 +39,10 @@ Copy `.env.example` to `.env` (never commit `.env`).
 | `EXPLAIN_DAILY_LIMIT` | no | `30` | Claude explanations per user per UTC day. |
 | `PUBLIC_PLAYER_LINKS` | no | `false` | Read-only player share links. Turn on (`true`) only after Riot RSO player opt-in exists. |
 | `GRID_API_KEY` | no | — | Reserved for Phase 3 (pro match data). Not used yet. |
+| `SIGNUP_MODE` | no | `invite` | `invite`: public sign-up needs a single-use invite code from a platform admin. `open` allows anyone to sign up. Keep `invite` until the Riot production key is approved. |
+| `PLATFORM_ADMIN_EMAILS` | no | empty | Comma-separated emails of platform admins: they alone open `/admin` (invite codes, organizations with owners, the aggregate collector). Owners get no platform-wide access. |
+| `CONTACT_EMAIL` | no | empty | Shown on the landing page for logged-out visitors ("to request an invitation"). |
+| `PLATFORM_ADMIN_EMAILS` note | — | — | Set the same value on web and worker. |
 
 Team time zones are **not** environment settings: each team has its own time zone (default
 `Europe/Istanbul`), changed in the team dashboard's settings. It controls weekly goals, weekly reports (Monday
@@ -141,3 +145,98 @@ columns are already removed from the schema (Phase 2.7 Part 0), so the Postgres 
 - [ ] Postgres step done and tested (before any multi-user or hosted use)
 - [ ] Backups of the database planned and tested
 - [ ] Riot policy items in section 6 checked
+
+## 8. Hosting: recommended setup and click-by-click steps
+
+**Recommendation: Railway for both processes, Neon for Postgres.** One Railway project holds two services built from
+the same `Dockerfile`: `web` (the app, with HTTPS and a health check) and `worker` (`npm run worker`, always on).
+Neon's free plan holds the database. Vercel is not suitable because it cannot run the worker, and free web tiers sleep,
+which stops the scheduler. Railway's Hobby plan costs a few dollars a month at this size (usage-based; check the current
+price before you add a card). Nothing here has been deployed yet.
+
+### 8.1 Accounts (you do these)
+
+1. **Neon**: sign up at https://neon.tech (free plan). Create a project, for example "moba", in a region close to your
+   users (e.g. Frankfurt). Copy the connection string; it starts with `postgresql://` and ends with `?sslmode=require`.
+   Keep it in a password manager, not in the repository or in chat.
+2. **Railway**: sign up at https://railway.com with GitHub. Add a payment method and the Hobby plan when asked.
+3. **GitHub access**: Railway must read `https://github.com/unkownproject34-jpg/moba-coach-tool`. If the repository is
+   private, allow Railway's GitHub app to access it.
+
+### 8.2 Secrets
+
+- `BETTER_AUTH_SECRET`: generate it in PowerShell and paste the output into Railway only:
+
+  ```powershell
+  node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+  ```
+
+- `RIOT_API_KEY`: **leave it empty** on the hosted service until Riot has approved the production key. A development
+  key must not run in a publicly reachable product (it expires every 24 hours, and its terms do not allow it).
+
+### 8.3 Create the services
+
+1. Railway → **New project** → **Deploy from GitHub repo** → choose `moba-coach-tool`. Name this service `web`.
+2. Service `web` → **Settings** → config file path: `deploy/railway/web.json`. If your Railway version does not
+   read that file, enter the same values by hand: build with the Dockerfile; pre-deploy command
+   `npx prisma migrate deploy --config prisma/postgres/prisma.config.ts`; health check path `/api/health`;
+   restart on failure.
+3. Service `web` → **Settings** → **Networking** → **Generate domain**. Copy it, for example
+   `https://moba-web.up.railway.app`.
+4. **Project → New → GitHub repo** again, same repository, name the service `worker`. Config file path:
+   `deploy/railway/worker.json` (start command `npm run worker`, restart on failure).
+5. Add the variables below to both services (the table says where each one differs).
+
+| Variable | web | worker | Value |
+|---|---|---|---|
+| `DATABASE_URL` | yes | yes | The Neon connection string from 8.1 |
+| `BETTER_AUTH_SECRET` | yes | yes | The value generated in 8.2 |
+| `BETTER_AUTH_URL` | yes | yes | `https://` plus the domain from step 3 |
+| `RIOT_PLATFORM` | yes | yes | `TR1` |
+| `RIOT_API_KEY` | yes | yes | Empty until the production key is approved |
+| `SIGNUP_MODE` | yes | — | `invite` |
+| `CONTACT_EMAIL` | yes | — | Your contact address for invitations |
+| `PLATFORM_ADMIN_EMAILS` | yes | yes | Your email (added in 8.5, step 3) |
+| `PUBLIC_PLAYER_LINKS` | yes | — | `false` |
+| `EMBEDDED_SCHEDULER` | **off** | — | `off`: the worker runs the scheduler, not the web service |
+| `AUTO_SYNC` | — | yes | `on` |
+| `AGGREGATE_COLLECT` | — | yes | `false` until you decide to collect the anonymous dataset |
+| `ANTHROPIC_API_KEY` | optional | optional | Only if you want Claude explanations |
+
+Do not set `PORT`; the host sets it. Never set `ADMIN_PASSWORD` in the variables: it is only for the one-time command in 8.5.
+
+### 8.4 First deploy
+
+1. Deploy both services. The web deploy runs the migrations before the new version starts. In its deploy log look for
+   "No pending migrations" or a list of applied migrations.
+2. Check the web service: `https://<domain>/api/health` should show `{"ok":true}`.
+
+### 8.5 Create the first platform admin (one time)
+
+Nobody can create invite codes before a platform admin exists, so the first account is created by a command.
+
+1. Railway → service `web` → open a shell (or run `railway run` on your machine after `railway link`).
+2. Run, with your own email and a password of at least 8 characters:
+
+   ```powershell
+   $env:ADMIN_EMAIL = "you@example.com"; $env:ADMIN_PASSWORD = "<your password, at least 8 characters>"; npm run admin:create
+   ```
+
+   The script prints whether the account was created. The password is never printed.
+3. Set `PLATFORM_ADMIN_EMAILS` to the same email on both services. Railway redeploys.
+4. Open `https://<domain>`, log in, go to `/admin`, and create an invite code (one use, 7 days). Send the code to the
+   first tester; they sign up at `/signup` with it.
+
+### 8.6 Checks
+
+- `https://<domain>/api/health` returns `{"ok":true}`.
+- The worker's log shows `[worker] tick <time>` about once a minute. If the lines stop, the worker has crashed; Railway
+  restarts it on failure, and the log shows why.
+- After a sync, the Neon SQL editor shows the job rows: `SELECT status, COUNT(*) FROM "SyncJob" GROUP BY status;`
+- Neon's free plan may pause an idle database; the first request after a pause is slow. A running worker keeps it awake.
+  Check Neon's current free-plan limits before you rely on the free plan.
+
+### 8.7 Not done by the repository
+
+Accounts, payment, the GitHub connection, the Neon database and the Railway project are yours to create. The first
+live Postgres run (`DATABASE_URL_POSTGRES_TEST`, see section 4) must pass before production uses Postgres.
