@@ -1,6 +1,6 @@
 // Alert kinds and pure rules (no I/O). Delivery lives in src/server/notify.
 
-export const ALERT_KINDS = ["FORM_DROP", "GOAL_ACHIEVED", "NEW_CHAMPION", "INACTIVE", "EARLY_SPIKE"] as const;
+export const ALERT_KINDS = ["FORM_DROP", "GOAL_ACHIEVED", "NEW_CHAMPION", "INACTIVE", "EARLY_SPIKE", "COMP_UNLOCKED"] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 
 const DAY = 86_400_000;
@@ -8,7 +8,8 @@ const DAY = 86_400_000;
 /** An alert before it is stored: text is a message key with variables, translated when shown. */
 export interface AlertPayload {
   kind: AlertKind;
-  playerId: string;
+  /** Player alerts only; team-level alerts (COMP_UNLOCKED) have no player. */
+  playerId?: string;
   messageKey: string;
   vars: Record<string, string | number>;
   /** Unique per event: the same event is never stored twice for one user. */

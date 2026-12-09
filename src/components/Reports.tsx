@@ -140,6 +140,10 @@ export function ReportBody({ report }: { report: ReportDetail }) {
         <p className="text-sm text-slate-200">{summaryText}</p>
       </section>
 
+      {d.templatesUnlocked && d.templatesUnlocked.length > 0 && (
+        <p className="text-sm text-emerald-300">{t("reports.templatesUnlocked", { names: d.templatesUnlocked.join(", ") })}</p>
+      )}
+
       <section className="card overflow-x-auto">
         <h2 className="mb-2 font-semibold">{t("reports.totals")}</h2>
         <table className="w-full min-w-[520px] text-sm">

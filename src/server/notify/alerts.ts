@@ -96,6 +96,24 @@ export async function generateSyncAlerts(teamId: string, since: Date, now = new 
   await dispatch(teamId, t.team.organizationId, payloads);
 }
 
+/**
+ * Brief templates that just became valid (core/comp/templates.ts). Team-level: one notification per template per day,
+ * sent to the same recipients and under the same per-kind switch as the other alerts.
+ */
+export async function generateTemplateAlerts(teamId: string, unlocked: { id: string; name: string }[], now = new Date()) {
+  if (!unlocked.length) return;
+  const team = await db.team.findUnique({ where: { id: teamId }, select: { organizationId: true } });
+  if (!team) return;
+  const day = now.toISOString().slice(0, 10);
+  const payloads: AlertPayload[] = unlocked.map((u) => ({
+    kind: "COMP_UNLOCKED",
+    messageKey: "notify.compUnlocked",
+    vars: { template: u.name },
+    dedupeKey: `COMP_UNLOCKED|${u.id}|${day}`,
+  }));
+  await dispatch(teamId, team.organizationId, payloads);
+}
+
 /** Inactivity: a player with no counted game for `inactiveDays` days. Once per player per local day. */
 export async function checkInactive(teamId: string, now = new Date()) {
   const t = await trackedMembers(teamId);

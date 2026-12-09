@@ -10,6 +10,7 @@ import { analysisConfig } from "@/core/config";
 import { needsNameRefresh } from "@/core/schedule";
 import { backfillMainAccounts } from "./accounts";
 import { generateSyncAlerts } from "./notify/alerts";
+import { refreshTeamTemplates } from "./templates";
 
 export type SyncTrigger = "manual" | "auto";
 
@@ -137,6 +138,8 @@ async function runJob(jobId: string) {
     if (job.trigger === "manual") g.__riotAuthBlocked = false;
     // Alerts for what this sync changed (never fails the sync itself).
     await generateSyncAlerts(team.id, job.createdAt).catch((e) => console.error("[alerts] sync alerts failed:", e instanceof Error ? e.message : e));
+    // Saved brief templates depend on the pools, which this sync may have changed.
+    await refreshTeamTemplates(team.id).catch((e) => console.error("[templates] refresh failed:", e instanceof Error ? e.message : e));
   } catch (e) {
     if (e instanceof RiotAuthError) g.__riotAuthBlocked = true;
     const code = e instanceof RiotAuthError ? "RIOT_AUTH" : (e as Error).message.slice(0, 300);

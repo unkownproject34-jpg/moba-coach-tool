@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "@/i18n";
 import { ROLES } from "@/core/types";
 import { ARCHETYPES, type CharacterAttrs } from "@/core/comp/types";
+import type { StoredRun } from "@/core/comp/templates";
 import { BRIEF_PRESETS, BRIEF_SCOPES, COMFORT_POLICIES, CURVES, TRAITS, briefEnv, validateBrief, type BriefError, type CompBrief } from "@/core/comp/brief";
 import { buildComps, type BuildResult, type BuiltComp, type CheckItem, type Infeasibility } from "@/core/comp/builder";
 import { briefInput, compLabState, draftState, emptyForm, formFromBrief, formWithPreset, type BriefForm } from "@/core/comp/handoff";
@@ -320,7 +321,10 @@ function CompBuilderInner({ teamId }: { teamId: string }) {
           <ul className="space-y-1 text-sm">
             {templates.map((r) => (
               <li key={r.id} className={`flex items-center gap-3 ${r.id === savedId ? "font-medium text-sky-200" : ""}`}>
-                <span className="flex-1">{r.name}</span>
+                <div className="flex flex-1 flex-col">
+                  <span>{r.name}</span>
+                  <TemplateStatus run={(r.state as { lastRun?: StoredRun }).lastRun} />
+                </div>
                 <button
                   className="btn-ghost"
                   onClick={() => {
@@ -503,6 +507,31 @@ function ScoreRow({ label, value, weight }: { label: string; value: number; weig
         {value} · {Math.round(weight * 100)}%
       </dd>
     </>
+  );
+}
+
+/** Last check of a template: valid or not, when, and the gap hints. */
+function TemplateStatus({ run }: { run?: StoredRun }) {
+  const { t } = useI18n();
+  const name = useChampionName();
+  if (!run) return <span className="text-xs text-slate-500">{t("builder.templates.notChecked")}</span>;
+  const when = new Date(run.at).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" });
+  return (
+    <div className="text-xs">
+      <span className={run.valid ? "text-emerald-300" : "text-rose-300"}>
+        {run.valid ? t("builder.templates.valid", { n: run.count }) : t("builder.templates.stuck")}
+      </span>
+      <span className="text-slate-500"> · {t("builder.templates.lastRun", { date: when })}</span>
+      {run.hints.map((h, i) => (
+        <p key={i} className="text-slate-300">
+          {t(h.kind === "unlock" ? "builder.templates.hintUnlock" : "builder.templates.hintImprove", {
+            champion: name(h.key),
+            role: t(`roles.${h.role}`),
+            total: h.total ?? "",
+          })}
+        </p>
+      ))}
+    </div>
   );
 }
 

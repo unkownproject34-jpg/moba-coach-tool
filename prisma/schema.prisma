@@ -194,7 +194,7 @@ model Notification {
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   teamId     String
   team       Team      @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  /// FORM_DROP | GOAL_ACHIEVED | NEW_CHAMPION | INACTIVE | EARLY_SPIKE
+  /// FORM_DROP | GOAL_ACHIEVED | NEW_CHAMPION | INACTIVE | EARLY_SPIKE | COMP_UNLOCKED
   kind       String
   messageKey String
   varsJson   String

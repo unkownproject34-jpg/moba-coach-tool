@@ -39,6 +39,8 @@ export interface WeeklyReportData {
   weekEnd: string;
   totals: { games: number; wins: number; winRate: number | null; kda: number | null; csPerMin: number | null };
   players: WeeklyPlayerReport[];
+  /** Saved brief templates that became valid during the week (added by the server; absent in older reports). */
+  templatesUnlocked?: string[];
 }
 
 /**

@@ -42,6 +42,12 @@ export async function buildAndStoreReport(teamId: string, week: Date) {
       earlySpike: analysisConfig.whatsNew.earlySpike,
     },
   });
+  // Templates that became valid during the week, by name (one COMP_UNLOCKED per template per day).
+  const unlocks = await db.notification.findMany({
+    where: { teamId, kind: "COMP_UNLOCKED", createdAt: { gte: week, lt: weekEnd } },
+    select: { varsJson: true },
+  });
+  data.templatesUnlocked = [...new Set(unlocks.map((u) => (JSON.parse(u.varsJson) as { template?: string }).template ?? "").filter(Boolean))];
   const summary = await summarizeReport(data);
   try {
     return await db.weeklyReport.create({
