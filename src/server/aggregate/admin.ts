@@ -1,20 +1,10 @@
 import "server-only";
-// Admin side of the aggregate dataset: status for the owner page, pause/resume, and the owner guard.
+// Admin side of the aggregate dataset: status for the platform admin page, and pause/resume.
 
 import { db } from "@/server/db";
 import { analysisConfig } from "@/core/config";
 import { utcDay } from "@/server/auth/limits";
-import { getViewer, type Viewer } from "@/server/auth/guard";
 import { loadCollectorState } from "./collector";
-
-/** Owner of at least one organization: the dataset is global, so any owner may see and pause it. */
-export async function requireDatasetOwner(req: Request): Promise<{ ok: true; viewer: Viewer } | { ok: false; status: 401 | 403 }> {
-  const viewer = await getViewer(req);
-  if (!viewer) return { ok: false, status: 401 };
-  const owner = await db.membership.findFirst({ where: { userId: viewer.userId, role: "owner" }, select: { id: true } });
-  if (!owner) return { ok: false, status: 403 };
-  return { ok: true, viewer };
-}
 
 export async function aggregateStatus(now = new Date()) {
   const cfg = analysisConfig.aggregate;
