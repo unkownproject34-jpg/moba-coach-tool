@@ -4,6 +4,7 @@ import "server-only";
 
 import { createHash, randomBytes } from "node:crypto";
 import { db } from "./db";
+import { withoutTeamInternal } from "@/core/playbook/playbook";
 import { loadPlayerGames, isOffRole } from "./dashboard";
 import { analysisConfig } from "@/core/config";
 import { championPool, earlyGame, formTracking, goalProgress, summarize } from "@/core/analytics";
@@ -105,7 +106,7 @@ export async function buildCompShare(teamId: string, compId: string) {
     name: c.name,
     notes: c.notes,
     tags: c.tags ? c.tags.split(",") : [],
-    state: JSON.parse(c.stateJson),
+    state: withoutTeamInternal(JSON.parse(c.stateJson)),
     updatedAt: c.updatedAt,
   };
 }

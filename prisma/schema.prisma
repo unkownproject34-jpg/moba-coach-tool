@@ -46,6 +46,7 @@ model Team {
   shareLinks     ShareLink[]
   syncJobs       SyncJob[]
   savedComps     SavedComp[]
+  scrims    ScrimResult[]
 }
 
 model Player {
@@ -332,6 +333,7 @@ model SavedComp {
   updatedAt DateTime @updatedAt
 
   @@index([teamId, kind])
+  scrims     ScrimResult[]
 }
 
 // ---- Accounts (Better Auth core tables: names and shapes must stay as the library expects) ----
@@ -561,4 +563,20 @@ model AggregateCollector {
   lastRunAt     DateTime?
   lastError     String?
   updatedAt     DateTime  @updatedAt
+}
+
+/// A manual scrim result for a saved comp (Phase 2.6 Part 4). Team-internal; never in the aggregate dataset.
+model ScrimResult {
+  id          String    @id @default(cuid())
+  teamId      String
+  team        Team      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  savedCompId String
+  savedComp   SavedComp @relation(fields: [savedCompId], references: [id], onDelete: Cascade)
+  playedAt    DateTime
+  opponent    String
+  won         Boolean
+  notes       String?
+  createdAt   DateTime  @default(now())
+
+  @@index([teamId, savedCompId])
 }
