@@ -241,3 +241,7 @@ scripts/                      dev helpers (e.g. find sample Riot IDs via the API
   Open: (1) the dev database still has the two old columns: `prisma db push` needs an explicit go-ahead to drop them;
   (2) Docker is not available here, so the Postgres migrations are generated and validated but not applied to a server, and the
   app still runs on SQLite (runtime adapter switch not done).
+- **Part 1 (requirements model): done.** `src/core/comp/brief.ts`: `CompBrief` (archetypes, power curve, weighted traits,
+  must-include with optional role, must-avoid, bans, enemy, comfort policy strict|playable, scope main|all), `validateBrief`
+  (every problem reported with a code, champion names resolved case-insensitively, unreviewed champions rejected), stored briefs
+  re-validated on load, and three presets (`BRIEF_PRESETS`). Named templates per team come with Part 4 (storage in SavedComp kind brief).
