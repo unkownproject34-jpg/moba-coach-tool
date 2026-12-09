@@ -465,3 +465,16 @@ model DailyUsage {
 
   @@unique([userId, day, kind])
 }
+
+model InviteCode {
+  id           String    @id @default(cuid())
+  codeHash     String    @unique
+  createdById  String
+  createdAt    DateTime  @default(now())
+  expiresAt    DateTime
+  usedAt       DateTime?
+  usedByUserId String?
+  note         String?
+
+  @@index([expiresAt])
+}

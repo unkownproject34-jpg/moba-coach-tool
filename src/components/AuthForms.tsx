@@ -10,7 +10,7 @@ function safeNext(raw: string | null) {
   return raw && raw.startsWith("/") && !raw.startsWith("//") ? raw : "/";
 }
 
-export function AuthForm({ mode }: { mode: "login" | "signup" }) {
+export function AuthForm({ mode, inviteRequired = false }: { mode: "login" | "signup"; inviteRequired?: boolean }) {
   const { t } = useI18n();
   const next = safeNext(useSearchParams().get("next"));
   const [error, setError] = useState<string | null>(null);
@@ -26,10 +26,24 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     const res =
       mode === "login"
         ? await signIn.email({ email, password })
-        : await signUp.email({ email, password, name: String(f.get("name") ?? "").trim() || email });
+        : await signUp.email({
+            email,
+            password,
+            name: String(f.get("name") ?? "").trim() || email,
+            ...(inviteRequired ? { inviteCode: String(f.get("inviteCode") ?? "").trim() } : {}),
+          });
     setBusy(false);
     if (res.error) {
-      setError(res.error.status === 429 ? t("auth.rateLimited") : mode === "login" ? t("auth.badLogin") : t("auth.signupFailed"));
+      const inviteProblem = res.error.message === "INVITE_REQUIRED" || res.error.message === "INVITE_INVALID";
+      setError(
+        res.error.status === 429
+          ? t("auth.rateLimited")
+          : mode === "login"
+            ? t("auth.badLogin")
+            : inviteProblem
+              ? t("invite.invalid")
+              : t("auth.signupFailed"),
+      );
       return;
     }
     window.location.assign(next);
@@ -42,6 +56,13 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         <label className="block text-sm">
           <span className="mb-1 block text-slate-400">{t("auth.name")}</span>
           <input name="name" className="input w-full" autoComplete="name" />
+        </label>
+      )}
+      {mode === "signup" && inviteRequired && (
+        <label className="block text-sm">
+          <span className="mb-1 block text-slate-400">{t("invite.codeLabel")}</span>
+          <input name="inviteCode" required autoComplete="off" spellCheck={false} className="input w-full font-mono uppercase" placeholder="XXXX-XXXX-XXXX-XXXX" />
+          <span className="mt-1 block text-xs text-slate-500">{t("invite.hint")}</span>
         </label>
       )}
       <label className="block text-sm">
