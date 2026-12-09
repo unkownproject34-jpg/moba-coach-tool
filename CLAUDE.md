@@ -250,3 +250,8 @@ scripts/                      dev helpers (e.g. find sample Riot IDs via the API
   (tests: pruned = brute force), checklist (met/partly/missed) per brief item, score parts fit/comfort/flags/balance with weights in
   `BUILDER_CONFIG`, up to 3 diverse results (≥2 different roles, new primary archetype preferred), and when nothing fits the
   reasons plus the closest comps with must-includes relaxed. The caller applies the brief scope when it builds the pools.
+- **Part 3 (natural-language brief): done.** `src/core/comp/brief-nl.ts` (pure: request, JSON schema, `interpretBriefReply`) and
+  `src/server/brief-nl.ts` (`claude-haiku-5-5`, JSON-schema output). `POST /api/teams/[id]/brief/parse` (view rights; disabled without
+  `ANTHROPIC_API_KEY`) shares the per-user daily budget with the explanations (`explain`, `EXPLAIN_DAILY_LIMIT`). Claude never picks
+  champions: any champion the coach text does not name is dropped (reported as `ignored`), and the rest goes through `validateBrief`.
+  The coach edits the parsed brief before building. Failure or refusal returns `failed` and the UI shows the form.
