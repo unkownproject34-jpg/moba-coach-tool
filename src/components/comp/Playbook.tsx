@@ -11,14 +11,16 @@ import { ShareButton } from "@/components/ShareButton";
 import { useCompData, TeamNav, type CompData } from "./common";
 import { WhatHappens } from "./WhatHappens";
 import { analyzeComp } from "@/core/comp/analyze";
-import { normalizePlaybook, prefill, PLAYBOOK_TEXT_FIELDS, emptyPlaybook, type Playbook, type PlaybookTextField } from "@/core/playbook/playbook";
+import { normalizePlaybook, picksFromRecord, prefill, PLAYBOOK_TEXT_FIELDS, emptyPlaybook, type Playbook, type PlaybookTextField } from "@/core/playbook/playbook";
 import type { Pick } from "@/core/comp/types";
+import type { Role } from "@/core/types";
 import type { RateStat } from "@/core/aggregate/stats";
 
 interface SavedComp {
   id: string;
   name: string;
-  state: { picks?: Pick[]; playbook?: unknown };
+  // Stored as a role-keyed record, the same shape Comp Lab writes.
+  state: { picks?: Partial<Record<Role, string>>; playbook?: unknown };
 }
 interface Scrim {
   id: string;
@@ -135,7 +137,8 @@ function CompPlaybook({
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const picks = useMemo<Pick[]>(() => comp.state.picks ?? [], [comp.state.picks]);
+  const stored = comp.state.picks;
+  const picks = useMemo<Pick[]>(() => picksFromRecord(stored), [stored]);
   const analysis = useMemo(() => (picks.length ? analyzeComp(picks, data.attrs) : null), [picks, data.attrs]);
 
   const set = (patch: Partial<Playbook>) => {

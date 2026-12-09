@@ -50,6 +50,8 @@ describe("POST /api/teams/[id]/happens", () => {
     const body = (await res.json()) as Record<string, unknown>;
     expect(body).toMatchObject({ similarGames: 0, sides: 0, source: "Based on 0 high-elo games, patch 16.23", minSample: 30, minSampleDuo: 15 });
     expect(Object.keys(body)).toEqual(expect.arrayContaining(["goldCurve", "winByLength", "firstObjectives", "comebackThrow", "objectiveOrder", "teamInternal"]));
+    // Aggregate numbers never identify a player (Riot policy).
+    expect(JSON.stringify(body)).not.toMatch(/playerId|puuid|displayName|summonerName/i);
   });
 });
 

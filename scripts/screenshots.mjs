@@ -160,6 +160,13 @@ async function main() {
     await shot("saved.png");
     await open(`${base}/reports`);
     await shot("reports.png");
+    await open(`${base}/playbook`);
+    // Open the first saved comp so the shot shows a game plan, not the empty prompt.
+    await evaluate(`[...document.querySelectorAll("ul button")][0]?.click()`);
+    await sleep(1500);
+    await shot("playbook.png");
+    await open(`${base}/admin/aggregate`);
+    await shot("aggregate-admin.png");
     await open("/champions");
     await shot("champions.png");
 
