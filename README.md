@@ -79,6 +79,7 @@ The important variables (the full list with defaults is in [docs/deploy.md](docs
 | `BETTER_AUTH_URL` | Public base URL, default `http://localhost:3000`. |
 | `AUTO_SYNC` / `AUTO_SYNC_INTERVAL_MINUTES` | Automatic soloQ sync on/off and interval (default on, 30 min). |
 | `EMBEDDED_SCHEDULER` | `off` when `npm run worker` runs as a separate process. |
+| `PUBLIC_PLAYER_LINKS` | Read-only player share links. Keep `false` until Riot RSO player opt-in exists. Comp and report links always work. |
 | `ANTHROPIC_API_KEY` | Optional. Claude explanations and weekly summaries (anonymised numbers only). Without it, templates are used. |
 
 When your development key expires, generate a new one, paste it into `.env` and restart the server.
@@ -100,6 +101,10 @@ npm run dev        # http://localhost:3000
 
 No key yet? `npm run demo:seed` adds a synthetic team ("FIXTURE") to explore the dashboard and Comp
 Lab; `npm run demo:clean` removes it.
+
+To sign in as a demo user (development only): `npm run demo:user` creates `demo@moba.test` and attaches
+the FIXTURE team. Its password is kept in `.env` as `DEMO_PASSWORD`. With the dev server running,
+`node scripts/screenshots.mjs` refreshes the signed-in screenshots in `docs/screenshots` with headless Edge.
 
 ### Automatic sync and the worker
 

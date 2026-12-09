@@ -2,7 +2,7 @@
 
 // Creates a read-only share link for one player, saved comp or report. The token is shown once.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useI18n } from "@/i18n";
 import { api, errorText } from "./shared";
 
@@ -14,6 +14,15 @@ export function ShareButton({ teamId, kind, targetId, label }: { teamId: string;
   const [url, setUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Player links depend on the PUBLIC_PLAYER_LINKS flag; comp and report links are always available.
+  const [playerLinks, setPlayerLinks] = useState<boolean | null>(kind === "PLAYER" ? null : true);
+  useEffect(() => {
+    if (kind !== "PLAYER") return;
+    api<{ publicPlayerLinks: boolean }>("/api/status")
+      .then((s) => setPlayerLinks(s.publicPlayerLinks))
+      .catch(() => setPlayerLinks(false));
+  }, [kind]);
+  const blocked = kind === "PLAYER" && playerLinks !== true;
 
   async function create() {
     setBusy(true);
@@ -38,7 +47,8 @@ export function ShareButton({ teamId, kind, targetId, label }: { teamId: string;
       </button>
       {open && (
         <div className="mt-2 w-80 max-w-[90vw] space-y-2 rounded-lg border border-white/10 bg-slate-900 p-3 text-sm shadow-xl">
-          {kind === "PLAYER" && (
+          {blocked && <p className="text-amber-300">{playerLinks === false ? t("share.playerDisabled") : t("dash.loading")}</p>}
+          {kind === "PLAYER" && !blocked && (
             <label className="flex items-start gap-2">
               <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
               <span>{t("share.consent")}</span>
@@ -52,7 +62,7 @@ export function ShareButton({ teamId, kind, targetId, label }: { teamId: string;
               </button>
             </div>
           ) : (
-            <button className="btn" disabled={busy || (kind === "PLAYER" && !consent)} onClick={create}>
+            <button className="btn" disabled={busy || blocked || (kind === "PLAYER" && !consent)} onClick={create}>
               {t("share.create")}
             </button>
           )}

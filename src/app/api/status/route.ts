@@ -11,5 +11,6 @@ export async function GET() {
     platforms: Object.entries(PLATFORMS).map(([id, p]) => ({ id, label: p.label })),
     matchCountOptions: analysisConfig.matchCountOptions,
     defaultMatchCount: analysisConfig.defaultMatchCount,
+    publicPlayerLinks: analysisConfig.features.publicPlayerLinks,
   });
 }

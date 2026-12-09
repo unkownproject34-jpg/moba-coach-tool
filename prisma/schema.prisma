@@ -32,10 +32,6 @@ model Team {
   /// Owning organization. Nullable only until the one-off backfill (see docs/deploy.md); required after Part E.
   organizationId String?
   organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  /// DEPRECATED: moved to UserTeamView. Kept until the Part E migration drops them (data-loss step).
-  lastVisitAt    DateTime?
-  /// DEPRECATED: moved to UserTeamView.
-  seenAt         DateTime?
   createdAt      DateTime     @default(now())
   members        TeamMember[]
   userViews      UserTeamView[]

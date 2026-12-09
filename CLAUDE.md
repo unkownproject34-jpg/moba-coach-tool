@@ -135,7 +135,7 @@ scripts/                      dev helpers (e.g. find sample Riot IDs via the API
 
 ## Commands
 
-`npm run dev` · `npm run worker` · `npm test` · `npm run typecheck` · `npm run lint` · `npm run build` · `npm run db:push` · `npm run sample-ids` · `npm run check:secrets`
+`npm run dev` · `npm run worker` · `npm test` · `npm run typecheck` · `npm run lint` · `npm run build` · `npm run db:push` · `npm run demo:seed` · `npm run demo:user` · `node scripts/screenshots.mjs` · `npm run sample-ids` · `npm run check:secrets`
 
 ## Decisions
 
@@ -186,7 +186,7 @@ scripts/                      dev helpers (e.g. find sample Riot IDs via the API
   capped per user per day. One running sync per team (enforced in `startSync`).
   Decision: the first organization a user creates claims all existing teams that have no
   organization yet (one-time backfill for the single-tenant data we already have).
-  Deprecated `Team.lastVisitAt`/`seenAt` columns stay until Part E (drop needs explicit consent).
+  Deprecated `Team.lastVisitAt`/`seenAt` columns were removed from the schema in Phase 2.7 Part 0.
 - **Discord: postponed.** Login provider and alert channel are not built. The auth config keeps
   `socialProviders` as an empty object and notifications go through a channel abstraction
   (Part C), so Discord can be added later as another login provider and notification channel
@@ -220,7 +220,7 @@ scripts/                      dev helpers (e.g. find sample Riot IDs via the API
   worker `npm run worker` (`EMBEDDED_SCHEDULER=off` on the web process to avoid double sync); privacy and terms pages
   (drafts with `[bracketed]` fields for the operator to complete and a lawyer to review); `docs/deploy.md` with every
   env var. **Not done:** Postgres (no Postgres server was available to test migrations; schema still SQLite, `db push`);
-  dropping `Team.lastVisitAt`/`seenAt` (data-loss step, needs explicit consent). Nothing deployed.
+  dropping `Team.lastVisitAt`/`seenAt` (now removed from the schema in Part 0). Nothing deployed.
 - **Part F (tests, docs, cleanup): done.** Route sweep (`tests/routes-auth.test.ts`) calls every API handler: anonymous
   requests get 401 on every guarded route, a signed-in player gets 403 on team routes. Three record routes (`goals/[goalId]`,
   `saved/[savedId]`) looked up the record before the session check, so anonymous callers could tell existing ids (404 vs 401);
@@ -228,3 +228,16 @@ scripts/                      dev helpers (e.g. find sample Riot IDs via the API
   10 logins per 10 min) with tests; `members.ts` uses the same hashing. README rewritten for Phase 2.5; privacy and terms
   screenshots added. Signed-in screenshots were not refreshed (a headless browser cannot log in); the older ones are from earlier phases.
 - **Phase 2.5 status:** A, B, C, D, F done; E done except Postgres (open, needs a Postgres server to test). Discord still postponed.
+
+## Phase 2.7 — status and decisions
+
+- **Part 0 (leftovers): done, with two open items.** Done: `PUBLIC_PLAYER_LINKS` flag (default off; read by `analysisConfig.features`,
+  `parseFlag` in `src/core/config.ts`): while off, PLAYER links cannot be created, `GET /api/share/[token]` answers 403
+  `PLAYER_LINKS_DISABLED` without counting a view, and the share page shows a disabled message. Comp and report links are unaffected.
+  Turn the flag on (`PUBLIC_PLAYER_LINKS=true`) **only after Riot RSO player opt-in exists**. Team `lastVisitAt`/`seenAt` removed
+  from the schema (the baseline is `UserTeamView`). `prisma/postgres/` holds a Postgres copy of the schema, its init migration
+  and a config (`--config prisma/postgres/prisma.config.ts`); docs/deploy.md has the test steps. Signed-in screenshots are refreshed
+  by `scripts/screenshots.mjs` with the dev-only demo user (`npm run demo:user`).
+  Open: (1) the dev database still has the two old columns: `prisma db push` needs an explicit go-ahead to drop them;
+  (2) Docker is not available here, so the Postgres migrations are generated and validated but not applied to a server, and the
+  app still runs on SQLite (runtime adapter switch not done).

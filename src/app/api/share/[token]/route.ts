@@ -8,6 +8,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/share/[token]">
   const { token } = await ctx.params;
   try {
     const link = await resolveShare(token);
+    if (link === "PLAYER_LINKS_DISABLED") return jsonError("PLAYER_LINKS_DISABLED", 403);
     if (!link) return jsonError("NOT_FOUND", 404);
     const payload = await buildSharePayload(link);
     if (!payload) return jsonError("NOT_FOUND", 404);

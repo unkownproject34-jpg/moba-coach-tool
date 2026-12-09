@@ -19,6 +19,15 @@ export const analysisConfig = {
 
   early: { cutoffMinutes: 15 },
 
+  /** Feature flags from the environment. A flag is on only when its value is exactly "true". */
+  features: {
+    /**
+     * Read-only PLAYER share links. Turn on only after Riot RSO player opt-in exists (see CLAUDE.md).
+     * While off, PLAYER links cannot be created and existing ones show a disabled page.
+     */
+    publicPlayerLinks: parseFlag(process.env.PUBLIC_PLAYER_LINKS),
+  },
+
   /** Scheduled soloQ monitoring (see src/server/scheduler.ts). */
   autoSync: {
     enabled: process.env.AUTO_SYNC !== "off",
@@ -47,3 +56,8 @@ export const analysisConfig = {
 
 export type PoolThresholds = typeof analysisConfig.pool;
 export type FormConfig = typeof analysisConfig.form;
+
+/** A feature flag is on only when its environment value is exactly "true". */
+export function parseFlag(value: string | undefined): boolean {
+  return value === "true";
+}

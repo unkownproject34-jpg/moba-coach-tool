@@ -1,0 +1,467 @@
+// Postgres copy of prisma/schema.prisma (generated from it; keep the models identical).
+// Use with: prisma <command> --schema prisma/postgres/schema.prisma. See docs/deploy.md.
+// Game-agnostic core models + LoL-specific tables (prefixed "Lol").
+// Kept portable to Postgres: no SQLite-only types; JSON is stored as String.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../../src/generated/prisma-pg"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Game {
+  id      String   @id // "lol", later "dota2", ...
+  name    String
+  teams   Team[]
+  players Player[]
+  matches Match[]
+}
+
+model Team {
+  id             String       @id @default(cuid())
+  name           String
+  gameId         String
+  game           Game         @relation(fields: [gameId], references: [id])
+  /// Game-specific server/shard, e.g. "TR1" for LoL.
+  platform       String
+  // Champion-pool thresholds (configurable per team)
+  poolMinGames   Int          @default(10)
+  poolMinWinRate Float        @default(0.5)
+  poolDays       Int          @default(30)
+  /// Owning organization. Nullable only until the one-off backfill (see docs/deploy.md); required after Part E.
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now())
+  members        TeamMember[]
+  userViews      UserTeamView[]
+  goals          Goal[]
+  /// Days without a game before a player is flagged inactive.
+  inactiveDays   Int          @default(3)
+  /// IANA time zone for weekly goals, weekly reports and "per local day" rules.
+  timezone       String       @default("Europe/Istanbul")
+  notifications  Notification[]
+  notificationPrefs NotificationPref[]
+  weeklyReports  WeeklyReport[]
+  shareLinks     ShareLink[]
+  syncJobs       SyncJob[]
+  savedComps     SavedComp[]
+}
+
+model Player {
+  id           String             @id @default(cuid())
+  gameId       String
+  game         Game               @relation(fields: [gameId], references: [id])
+  /// Stable external id from the game provider (Riot PUUID for LoL).
+  externalId   String
+  /// Human readable handle, e.g. "Faker#KR1".
+  displayName  String
+  platform     String
+  lastSyncedAt DateTime?
+  /// Last account-v1 by-puuid lookup (Riot ID rename refresh).
+  nameCheckedAt DateTime?
+  createdAt    DateTime           @default(now())
+  memberships  TeamMember[]
+  stats        PlayerMatchStats[]
+  goals        Goal[]
+  /// All accounts of this player (main + alts). externalId/displayName/platform mirror the main account.
+  accounts     PlayerAccount[]
+
+  @@unique([gameId, externalId])
+}
+
+/// One game account (Riot PUUID) of a tracked player: main account plus alts, possibly on other platforms.
+model PlayerAccount {
+  id            String    @id @default(cuid())
+  playerId      String
+  player        Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  gameId        String
+  puuid         String
+  displayName   String
+  platform      String
+  isMain        Boolean   @default(false)
+  lastSyncedAt  DateTime?
+  nameCheckedAt DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@unique([gameId, puuid])
+  @@index([playerId])
+}
+
+model TeamMember {
+  id       String  @id @default(cuid())
+  teamId   String
+  team     Team    @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  playerId String
+  player   Player  @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  /// Planned role in the roster (TOP/JUNGLE/MID/BOT/SUPPORT for MOBAs).
+  role     String?
+  slot     Int     @default(0)
+
+  @@unique([teamId, playerId])
+}
+
+model Match {
+  id              String             @id @default(cuid())
+  gameId          String
+  game            Game               @relation(fields: [gameId], references: [id])
+  /// Provider match id, e.g. "TR1_1234567890".
+  externalId      String
+  startedAt       DateTime
+  durationSec     Int
+  queueId         Int?
+  gameVersion     String?
+  /// True when the match should be ignored for stats (remake etc.).
+  isRemake        Boolean            @default(false)
+  /// Full provider payload, so new metrics can be derived without refetching.
+  rawJson         String?
+  timelineFetched Boolean            @default(false)
+  createdAt       DateTime           @default(now())
+  participants    PlayerMatchStats[]
+  events          MatchEvent[]
+
+  @@unique([gameId, externalId])
+  @@index([startedAt])
+}
+
+/// One row per participant (all participants, not just tracked players).
+model PlayerMatchStats {
+  id                String               @id @default(cuid())
+  matchId           String
+  match             Match                @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  /// Provider player id (PUUID); playerId is set when the participant is a tracked Player.
+  playerExternalId  String
+  playerId          String?
+  player            Player?              @relation(fields: [playerId], references: [id])
+  /// In-match participant number (1-10 in LoL); links to MatchEvent actor/target.
+  participantNo     Int
+  side              Int // 100 / 200 in LoL; generic "team side"
+  win               Boolean
+  role              String? // normalised: TOP/JUNGLE/MID/BOT/SUPPORT
+  characterKey      String // e.g. "Rell"
+  kills             Int
+  deaths            Int
+  assists           Int
+  cs                Int
+  goldEarned        Int
+  damageToChampions Int
+  lol               LolParticipantStats?
+
+  @@unique([matchId, playerExternalId])
+  @@index([playerExternalId])
+  @@index([playerId])
+}
+
+model LolParticipantStats {
+  id                  String           @id @default(cuid())
+  statsId             String           @unique
+  stats               PlayerMatchStats @relation(fields: [statsId], references: [id], onDelete: Cascade)
+  championId          Int
+  visionScore         Int
+  wardsPlaced         Int
+  wardsKilled         Int
+  controlWardsBought  Int
+  teamPosition        String?
+  individualPosition  String?
+  totalMinionsKilled  Int
+  neutralMinionsKilled Int
+  summonerName        String? // riotIdGameName#riotIdTagline snapshot
+}
+
+/// Generic timeline event (kills now; wards/objectives later for minimap & heatmaps).
+model MatchEvent {
+  id          String  @id @default(cuid())
+  matchId     String
+  match       Match   @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  type        String // "CHAMPION_KILL", ...
+  timestampMs Int
+  /// Participant numbers (1-10 in LoL)
+  actorNo     Int?
+  targetNo    Int?
+  x           Int?
+  y           Int?
+  /// Extra event data as JSON (e.g. assisting participant numbers)
+  dataJson    String?
+
+  @@index([matchId, type])
+}
+
+/// In-app notification for one user about one team. Text is stored as a message key + vars and
+/// translated when shown, so it follows the viewer's language.
+model Notification {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  teamId     String
+  team       Team      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  /// FORM_DROP | GOAL_ACHIEVED | NEW_CHAMPION | INACTIVE | EARLY_SPIKE
+  kind       String
+  messageKey String
+  varsJson   String
+  /// Same event is stored once per user (sync-scoped or day-scoped).
+  dedupeKey  String
+  readAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, readAt])
+}
+
+/// Per-team switch for one alert kind. No row = enabled.
+model NotificationPref {
+  id      String  @id @default(cuid())
+  teamId  String
+  team    Team    @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  kind    String
+  enabled Boolean @default(true)
+
+  @@unique([teamId, kind])
+}
+
+/// Weekly team report, generated Monday morning (team local time) for the week before. Kept as history.
+model WeeklyReport {
+  id            String   @id @default(cuid())
+  teamId        String
+  team          Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  /// Monday 00:00 team local time of the reported week (stored as a UTC instant).
+  weekStart     DateTime
+  generatedAt   DateTime @default(now())
+  /// Numbers snapshot (JSON), the source of truth for the page.
+  dataJson      String
+  /// Optional short Claude summary (Turkish). Null when the API is off or failed.
+  summary       String?
+  summarySource String   @default("template")
+
+  @@unique([teamId, weekStart])
+}
+
+/// Read-only share link (no account needed). Only a hash of the token is stored; revoking sets revokedAt.
+model ShareLink {
+  id                 String    @id @default(cuid())
+  teamId             String
+  team               Team      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  /// PLAYER | SAVED_COMP | REPORT
+  kind               String
+  targetId           String
+  tokenHash          String    @unique
+  createdById        String
+  /// Required for PLAYER links: the coach confirmed the player agreed to share.
+  consentConfirmed   Boolean   @default(false)
+  createdAt          DateTime  @default(now())
+  revokedAt          DateTime?
+  lastViewedAt       DateTime?
+  viewCount          Int       @default(0)
+
+  @@index([teamId])
+}
+
+model Goal {
+  id          String   @id @default(cuid())
+  teamId      String
+  team        Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  playerId    String
+  player      Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  /// GAMES_TOTAL | GAMES_ON_CHARACTER | WINS_TOTAL | AVG_CS_PER_MIN | AVG_VISION | AVG_EARLY_DEATHS
+  metric      String
+  characterKey String?
+  target      Float
+  /// Monday 00:00 (team local time, stored as UTC instant) of the goal's week.
+  weekStart   DateTime
+  note        String?
+  createdAt   DateTime @default(now())
+
+  @@index([teamId, weekStart])
+}
+
+model SyncJob {
+  id         String    @id @default(cuid())
+  teamId     String
+  team       Team      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  status     String // queued | running | done | error
+  matchCount Int
+  /// "manual" (coach pressed sync now) | "auto" (scheduler)
+  trigger    String    @default("manual")
+  totalSteps Int       @default(0)
+  doneSteps  Int       @default(0)
+  message    String?
+  error      String?
+  createdAt  DateTime  @default(now())
+  finishedAt DateTime?
+}
+
+/// Per-character attributes for comp analysis (game-agnostic scale 0–3).
+/// source: "seed" (shipped defaults) | "coach" (edited, overrides seed) | "new" (unknown character, needs review)
+model CharacterAttributes {
+  id           String   @id @default(cuid())
+  gameId       String
+  characterKey String // Data Dragon id for LoL, e.g. "MonkeyKing"
+  damageType   String? // AD | AP | MIXED | TRUE
+  rangeType    String? // MELEE | RANGED
+  scaling      String? // EARLY | MID | LATE
+  roles        String   @default("") // CSV of TOP,JUNGLE,MID,BOT,SUPPORT
+  frontline    Int?
+  engage       Int?
+  peel         Int? // disengage / peel
+  poke         Int?
+  waveclear    Int?
+  hardCC       Int?
+  mobility     Int?
+  splitPush    Int?
+  objective    Int?
+  patch        String?
+  source       String
+  needsReview  Boolean  @default(false)
+  /// Original seed values (JSON) so a coach edit can be reset.
+  seedJson     String?
+  updatedAt    DateTime @updatedAt
+
+  @@unique([gameId, characterKey])
+}
+
+/// Saved comps and drafts (Comp Lab / draft board).
+model SavedComp {
+  id        String   @id @default(cuid())
+  teamId    String
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  kind      String // "comp" | "draft"
+  name      String
+  notes     String?
+  tags      String   @default("") // CSV
+  stateJson String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([teamId, kind])
+}
+
+// ---- Accounts (Better Auth core tables: names and shapes must stay as the library expects) ----
+
+model User {
+  id            String       @id
+  name          String
+  email         String       @unique
+  emailVerified Boolean      @default(false)
+  image         String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  memberships   Membership[]
+  teamViews     UserTeamView[]
+  dailyUsage    DailyUsage[]
+  notifications Notification[]
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// One row per login provider per user. Email+password lives here as providerId "credential".
+/// Discord (later) is another row with providerId "discord" — no schema change needed.
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@unique([providerId, accountId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+/// Login rate limiting (Better Auth, storage "database").
+model RateLimit {
+  id          String @id
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+}
+
+// ---- Organizations and membership ----
+
+model Organization {
+  id          String       @id @default(cuid())
+  name        String
+  createdAt   DateTime     @default(now())
+  teams       Team[]
+  memberships Membership[]
+  overrides   OrgChampionOverride[]
+}
+
+/// owner: everything incl. members · coach: edit teams, goals, sync, champion edits ·
+/// analyst: read teams and save comps · player: no team access (personal link only).
+model Membership {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role           String
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, userId])
+}
+
+/// "What's new" baseline per user per team (replaces the team-level fields).
+model UserTeamView {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  teamId      String
+  team        Team      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  lastVisitAt DateTime?
+  seenAt      DateTime?
+
+  @@unique([userId, teamId])
+}
+
+/// Per-organization champion attribute overrides on top of the global seed.
+model OrgChampionOverride {
+  id           String       @id @default(cuid())
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  characterKey String
+  attrsJson    String
+  updatedAt    DateTime     @updatedAt
+
+  @@unique([organizationId, characterKey])
+}
+
+/// Daily counters, e.g. Claude explanations per user (default 30/day).
+model DailyUsage {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day    String
+  kind   String
+  count  Int    @default(0)
+
+  @@unique([userId, day, kind])
+}

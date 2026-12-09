@@ -265,6 +265,7 @@ export const tr = {
     copy: "Kopyala",
     note: "Bağlantıya sahip olan herkes görebilir. İstediğin zaman iptal edebilirsin.",
     notFound: "Bu bağlantı geçersiz ya da iptal edilmiş.",
+    playerDisabled: "Oyuncu bağlantıları şu an kapalı. Riot oyuncu onayı (RSO) eklenene kadar bu tür bağlantılar oluşturulamaz ve açılamaz.",
     readOnly: "Salt okunur görünüm",
     formTitle: "Form",
     notEnough: "Karşılaştırma için yeterli maç yok.",

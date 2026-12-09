@@ -37,6 +37,7 @@ Copy `.env.example` to `.env` (never commit `.env`).
 | `EMBEDDED_SCHEDULER` | no | `on` | `off` when the worker runs separately. |
 | `ANTHROPIC_API_KEY` | no | — | Enables Claude explanations and weekly summaries. Without it, templates are used. Summaries send only anonymised numbers. |
 | `EXPLAIN_DAILY_LIMIT` | no | `30` | Claude explanations per user per UTC day. |
+| `PUBLIC_PLAYER_LINKS` | no | `false` | Read-only player share links. Turn on (`true`) only after Riot RSO player opt-in exists. |
 | `GRID_API_KEY` | no | — | Reserved for Phase 3 (pro match data). Not used yet. |
 
 Team time zones are **not** environment settings: each team has its own time zone (default
@@ -57,15 +58,60 @@ Team time zones are **not** environment settings: each team has its own time zon
 Hosted deployments need an account on your hosting provider, a domain, and HTTPS. Creating these accounts and
 entering payment details is your job; the app does not do it.
 
-## 4. Postgres (not done yet)
+## 4. Postgres (prepared, runtime not switched yet)
 
-Planned steps. Do them on a test database first.
+What is ready:
 
-1. Change `prisma/schema.prisma` datasource provider to `postgresql` and install the Postgres driver adapter.
-2. Replace `db push` with real migrations: `npx prisma migrate dev --name init` on a clean database, then commit `prisma/migrations`.
-3. Run the test suite against Postgres.
-4. Only then drop the deprecated `Team.lastVisitAt` and `Team.seenAt` columns. That is a data-loss step and needs
-   explicit approval.
+- `prisma/postgres/schema.prisma`: Postgres copy of `prisma/schema.prisma` (validated with `prisma validate`).
+- `prisma/postgres/migrations/20261209000000_init/migration.sql`: initial migration generated from that schema.
+- `prisma/postgres/prisma.config.ts`: config for these migrations (use `--config`; the SQLite `prisma.config.ts` stays as it is).
+
+What is **not** done: the app still runs on SQLite. `src/server/db.ts` uses the SQLite adapter, and a Postgres
+client needs `@prisma/adapter-pg` plus `prisma generate` for `prisma/postgres/schema.prisma` (output
+`src/generated/prisma-pg`). Those changes are the next step, and they need a Postgres server to test against.
+
+### Test steps (when Docker is available)
+
+Run these in PowerShell from the project folder. Do not write the database password into `.env`.
+
+1. Start a temporary Postgres:
+
+   ```powershell
+   docker run --name moba-pg -e POSTGRES_PASSWORD=devonly -e POSTGRES_DB=moba -p 5432:5432 -d postgres:16
+   ```
+
+2. Point this shell at it:
+
+   ```powershell
+   $env:DATABASE_URL = "postgresql://postgres:devonly@localhost:5432/moba"
+   ```
+
+3. Apply the migration and check its status:
+
+   ```powershell
+   npx prisma migrate deploy --config prisma/postgres/prisma.config.ts
+   npx prisma migrate status --config prisma/postgres/prisma.config.ts
+   ```
+
+4. After the runtime switch: generate the Postgres client and run the tests. The tests mock the database, so
+   they do not prove Postgres works on their own.
+
+   ```powershell
+   npx prisma generate --config prisma/postgres/prisma.config.ts
+   npm test
+   ```
+
+5. Demo sync against Postgres (the real check): `npm run demo:seed`, then open the dashboard and run a sync
+   with a Riot key, or run `npm run worker` once and check the `SyncJob` rows.
+
+6. Stop and remove the container:
+
+   ```powershell
+   docker rm -f moba-pg
+   ```
+
+Only after these pass should `DATABASE_URL` in a real deployment point at Postgres. The deprecated Team
+columns are already removed from the schema (Phase 2.7 Part 0), so the Postgres migration does not contain them.
 
 ## 5. Legal pages before launch
 

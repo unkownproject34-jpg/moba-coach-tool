@@ -211,6 +211,7 @@ export const en: Dictionary = {
     copy: "Copy",
     note: "Anyone with the link can view it. You can revoke it at any time.",
     notFound: "This link is invalid or has been revoked.",
+    playerDisabled: "Player links are currently turned off. They cannot be created or opened until Riot player opt-in (RSO) is in place.",
     readOnly: "Read-only view",
     formTitle: "Form",
     notEnough: "Not enough games for a comparison.",

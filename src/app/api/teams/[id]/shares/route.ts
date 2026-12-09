@@ -41,7 +41,9 @@ export async function POST(req: Request, ctx: RouteContext<"/api/teams/[id]/shar
       createdById: g.value.viewer.userId,
       consentConfirmed: kind === "PLAYER" ? true : false,
     });
-    if ("error" in res) return jsonError("NOT_FOUND", 404);
+    if ("error" in res) {
+      return res.error === "NOT_FOUND" ? jsonError("NOT_FOUND", 404) : jsonError("PLAYER_LINKS_DISABLED", 403);
+    }
     return Response.json({ id: res.id, token: res.token }, { status: 201 });
   } catch (e) {
     return handleError(e);

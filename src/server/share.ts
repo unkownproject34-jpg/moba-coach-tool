@@ -20,6 +20,7 @@ export function hashToken(token: string) {
 /** Creates a link and returns the plain token once. Validates that the target belongs to the team. */
 export async function createShare(input: { teamId: string; kind: ShareKind; targetId: string; createdById: string; consentConfirmed: boolean }) {
   if (input.kind === "PLAYER") {
+    if (!analysisConfig.features.publicPlayerLinks) return { error: "PLAYER_LINKS_DISABLED" as const };
     const m = await db.teamMember.findUnique({ where: { teamId_playerId: { teamId: input.teamId, playerId: input.targetId } }, select: { role: true } });
     if (!m) return { error: "NOT_FOUND" as const };
   } else if (input.kind === "SAVED_COMP") {
@@ -43,11 +44,15 @@ export async function createShare(input: { teamId: string; kind: ShareKind; targ
   return { id: link.id, token };
 }
 
-/** Finds an active (not revoked) link by its token and counts the view. */
+/**
+ * Finds an active (not revoked) link by its token and counts the view. While PUBLIC_PLAYER_LINKS is off,
+ * a PLAYER link returns "PLAYER_LINKS_DISABLED" and is not counted as viewed.
+ */
 export async function resolveShare(token: string) {
   if (!token || token.length > 100) return null;
   const link = await db.shareLink.findUnique({ where: { tokenHash: hashToken(token) } });
   if (!link || link.revokedAt) return null;
+  if (link.kind === "PLAYER" && !analysisConfig.features.publicPlayerLinks) return "PLAYER_LINKS_DISABLED" as const;
   await db.shareLink.update({ where: { id: link.id }, data: { lastViewedAt: new Date(), viewCount: { increment: 1 } } });
   return link;
 }

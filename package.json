@@ -16,7 +16,8 @@
     "sample-ids": "tsx scripts/sample-ids.ts",
     "check:secrets": "node scripts/check-secrets.mjs",
     "demo:seed": "tsx scripts/demo-fixture.ts",
-    "demo:clean": "tsx scripts/demo-fixture.ts clean"
+    "demo:clean": "tsx scripts/demo-fixture.ts clean",
+    "demo:user": "tsx --conditions=react-server scripts/demo-user.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",

@@ -37,18 +37,19 @@ export function ShareView() {
   const { t } = i18n;
   const { token } = useParams<{ token: string }>();
   const [share, setShare] = useState<Share | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<null | "disabled" | "notFound">(null);
 
   useEffect(() => {
     fetch(`/api/share/${token}`, { cache: "no-store" })
       .then(async (r) => {
+        if (r.status === 403) return setFailed("disabled");
         if (!r.ok) throw new Error(String(r.status));
         setShare((await r.json()) as Share);
       })
-      .catch(() => setFailed(true));
+      .catch(() => setFailed("notFound"));
   }, [token]);
 
-  if (failed) return <p className="card text-slate-300">{t("share.notFound")}</p>;
+  if (failed) return <p className="card text-slate-300">{failed === "disabled" ? t("share.playerDisabled") : t("share.notFound")}</p>;
   if (!share) return <p className="text-slate-400">{t("dash.loading")}</p>;
   if (share.kind === "REPORT") return <ReportBody report={share} />;
   if (share.kind === "SAVED_COMP") return <CompView c={share} />;
