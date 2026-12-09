@@ -27,6 +27,11 @@ export function isRiotAuthBlocked() {
   return Boolean(g.__riotAuthBlocked);
 }
 
+/** Called by the aggregate collector on 401/403, so every Riot consumer stops together. */
+export function markRiotAuthBlocked() {
+  g.__riotAuthBlocked = true;
+}
+
 export async function startSync(teamId: string, matchCount: number, trigger: SyncTrigger = "manual") {
   const running = await latestJob(teamId);
   if (running && (running.status === "queued" || running.status === "running")) return running;

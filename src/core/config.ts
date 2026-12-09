@@ -37,6 +37,22 @@ export const analysisConfig = {
     nameRefreshHours: 12,
   },
 
+  /** Aggregate dataset (Phase 2.6): anonymous high-elo games. Off unless AGGREGATE_COLLECT=true. */
+  aggregate: {
+    enabled: parseFlag(process.env.AGGREGATE_COLLECT),
+    platforms: (process.env.AGGREGATE_PLATFORMS ?? "TR1,EUW1,KR").split(",").map((p) => p.trim().toUpperCase()).filter(Boolean),
+    /** Riot requests per UTC day the collector may spend (league, match ids, match, timeline). */
+    dailyRequestBudget: Number(process.env.AGGREGATE_DAILY_REQUESTS) || 1500,
+    playersPerTick: 5,
+    matchIdsPerPlayer: 20,
+    matchesPerTick: 20,
+    /** A stat is shown only from this many games (duos and matchups use the lower value). */
+    minSample: 30,
+    minSampleDuo: 15,
+    /** Patches a stats view uses unless the filter says otherwise: current + previous. */
+    defaultPatchCount: 2,
+  },
+
   /** "What's new since last visit". */
   whatsNew: {
     /** A dashboard load after this long without one starts a new visit. */
