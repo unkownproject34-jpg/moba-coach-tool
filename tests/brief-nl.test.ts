@@ -81,11 +81,12 @@ describe("request", () => {
   });
 
   it("the schema offers exactly the brief's archetypes, traits, roles and curves", () => {
-    const s = briefJsonSchema() as unknown as { properties: Record<string, any> };
-    expect(s.properties.archetypes.properties.primary.enum).toEqual([...ARCHETYPES, NONE]);
-    expect(s.properties.traits.items.properties.trait.enum).toEqual([...TRAITS]);
-    expect(s.properties.mustInclude.items.properties.role.enum).toEqual([...ROLES, ANY_ROLE]);
-    expect(s.properties.curve.enum).toEqual(["early", "mid", "late", NONE]);
+    const s = briefJsonSchema();
+    const enumOf = (p: unknown) => (p as { enum: string[] }).enum;
+    expect(enumOf(s.properties.archetypes.properties.primary)).toEqual([...ARCHETYPES, NONE]);
+    expect(enumOf((s.properties.traits.items as { properties: Record<string, unknown> }).properties.trait)).toEqual([...TRAITS]);
+    expect(enumOf((s.properties.mustInclude.items as { properties: Record<string, unknown> }).properties.role)).toEqual([...ROLES, ANY_ROLE]);
+    expect(enumOf(s.properties.curve)).toEqual(["early", "mid", "late", NONE]);
   });
 });
 
