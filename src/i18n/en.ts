@@ -382,7 +382,7 @@ export const en: Dictionary = {
       notChecked: "Not checked yet.",
       lastRun: "Last check: {date}",
       hintUnlock: "Adding {champion} ({role}) could unlock it (hypothetical main)",
-      hintImprove: "Adding {champion} ({role}) could raise the score to {total}",
+      hintImprove: "Adding {champion} ({role}) could raise the score to {total} (hypothetical)",
       saved: "Template saved.",
     },
     preset: {

@@ -143,6 +143,14 @@ Need real Riot IDs to try it with? This prints the top of the challenger ladder 
 npm run sample-ids
 ```
 
+### Comp Builder
+
+The coach states the conditions: archetypes, power curve, weighted traits, champions that must be in the comp (optionally in a fixed role), champions to avoid, bans and the enemy. The builder searches every valid five-role comp that uses only the players' real champion pools and shows up to three different results, each with a checklist (met / partly / missed) and a score breakdown. A brief that cannot be met says why and shows the closest comps.
+
+With `ANTHROPIC_API_KEY` set, the text box turns a sentence into a brief (`claude-haiku-5-5`). Claude only maps the words onto the form: a champion the text does not name is dropped, and the coach checks the result before building. Without the key the form is the only input.
+
+Brief templates are saved per team and re-run after every sync. A template that becomes valid sends a `COMP_UNLOCKED` notification (switchable like the other alerts) and is listed in the weekly report. Its status shows which single champion, added to one player's pool, would unlock or improve it. Those hints are hypothetical: they assume the player mains the champion.
+
 ## Tests and checks
 
 ```bash

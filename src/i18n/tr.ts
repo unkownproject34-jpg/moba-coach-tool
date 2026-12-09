@@ -444,7 +444,7 @@ export const tr = {
       notChecked: "Henüz kontrol edilmedi.",
       lastRun: "Son kontrol: {date}",
       hintUnlock: "{champion} ({role}) eklenirse açılabilir (varsayımsal ana şampiyon)",
-      hintImprove: "{champion} ({role}) eklenirse skor {total} seviyesine çıkabilir",
+      hintImprove: "{champion} ({role}) eklenirse skor {total} seviyesine çıkabilir (varsayımsal)",
       saved: "Şablon kaydedildi.",
     },
     preset: {
