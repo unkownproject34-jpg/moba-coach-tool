@@ -245,3 +245,8 @@ scripts/                      dev helpers (e.g. find sample Riot IDs via the API
   must-include with optional role, must-avoid, bans, enemy, comfort policy strict|playable, scope main|all), `validateBrief`
   (every problem reported with a code, champion names resolved case-insensitively, unreviewed champions rejected), stored briefs
   re-validated on load, and three presets (`BRIEF_PRESETS`). Named templates per team come with Part 4 (storage in SavedComp kind brief).
+- **Part 2 (builder engine): done.** `src/core/comp/builder.ts`: `buildComps` searches every 5-role comp from
+  ≤8 candidates per role (must-includes always kept, comfort from `roleCandidates`), DFS with exact must-include pruning
+  (tests: pruned = brute force), checklist (met/partly/missed) per brief item, score parts fit/comfort/flags/balance with weights in
+  `BUILDER_CONFIG`, up to 3 diverse results (≥2 different roles, new primary archetype preferred), and when nothing fits the
+  reasons plus the closest comps with must-includes relaxed. The caller applies the brief scope when it builds the pools.
