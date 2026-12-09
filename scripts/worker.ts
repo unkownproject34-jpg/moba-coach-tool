@@ -13,8 +13,13 @@ if (!analysisConfig.autoSync.enabled) {
 const intervalMs = analysisConfig.autoSync.tickSeconds * 1000;
 console.log(`[worker] tick every ${analysisConfig.autoSync.tickSeconds}s; sync every ${analysisConfig.autoSync.intervalMinutes} min`);
 
-const timer = setInterval(() => void runTick(), intervalMs);
-void runTick();
+// One log line per tick, so the host's log shows the worker is alive.
+const tick = () => {
+  console.log(`[worker] tick ${new Date().toISOString()}`);
+  void runTick();
+};
+const timer = setInterval(tick, intervalMs);
+tick();
 
 function stop(signal: string) {
   clearInterval(timer);
