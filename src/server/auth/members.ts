@@ -4,12 +4,14 @@ import "server-only";
 import { db } from "@/server/db";
 import { auth } from "./config";
 import { hashPassword } from "./policy";
+import { runInternalSignUp } from "./internal-signup";
 
 export async function createMember(input: { email: string; name: string; password: string }) {
   const email = input.email.trim().toLowerCase();
   const existing = await db.user.findUnique({ where: { email } });
   if (existing) return { userId: existing.id, created: false as const };
-  const res = await auth.api.signUpEmail({ body: { email, password: input.password, name: input.name.trim() || email } });
+  // Owner- or platform-admin-created accounts skip the invite gate; the gate is for public sign-up only.
+  const res = await runInternalSignUp(() => auth.api.signUpEmail({ body: { email, password: input.password, name: input.name.trim() || email } }));
   // The server-side sign-up also opened a session for the new user; we do not need it.
   await db.session.deleteMany({ where: { userId: res.user.id } });
   return { userId: res.user.id, created: true as const };
