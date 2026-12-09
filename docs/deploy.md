@@ -1,7 +1,7 @@
 # Deploying MOBA Coach Analysis
 
 Status: **not deployed.** This guide describes what the code needs and what you (the operator) must do.
-Postgres support is **not switched on yet**: the schema still uses SQLite. Do not point production at this
+Postgres support is in the code (section 4), but not yet tested against a live Postgres server. Do not point production at this
 setup until the Postgres step below is done and tested.
 
 ## 1. What runs
@@ -58,17 +58,20 @@ Team time zones are **not** environment settings: each team has its own time zon
 Hosted deployments need an account on your hosting provider, a domain, and HTTPS. Creating these accounts and
 entering payment details is your job; the app does not do it.
 
-## 4. Postgres (prepared, runtime not switched yet)
+## 4. Postgres
 
-What is ready:
+The app picks its database from `DATABASE_URL`: `postgres://` or `postgresql://` runs on Postgres (`@prisma/adapter-pg`),
+anything else (`file:./dev.db`) runs on local SQLite. Both Prisma clients come from schemas that must stay identical:
 
-- `prisma/postgres/schema.prisma`: Postgres copy of `prisma/schema.prisma` (validated with `prisma validate`).
-- `prisma/postgres/migrations/20261209000000_init/migration.sql`: initial migration generated from that schema.
-- `prisma/postgres/prisma.config.ts`: config for these migrations (use `--config`; the SQLite `prisma.config.ts` stays as it is).
+- `prisma/schema.prisma` (SQLite, the source of truth) and `prisma/postgres/schema.prisma` (Postgres).
+  `npm run check:schema` fails on any drift, and `tests/schema-sync.test.ts` runs the same check.
+- Migrations for Postgres: `prisma/postgres/migrations/`. `20261209000000_init` is the Phase 2.7 state;
+  `20261209120000_launch_additions` adds the aggregate tables, `ScrimResult` and `InviteCode`.
+- Generate both clients with `npm run db:generate` (`src/generated/prisma` and `src/generated/prisma-pg`).
 
-What is **not** done: the app still runs on SQLite. `src/server/db.ts` uses the SQLite adapter, and a Postgres
-client needs `@prisma/adapter-pg` plus `prisma generate` for `prisma/postgres/schema.prisma` (output
-`src/generated/prisma-pg`). Those changes are the next step, and they need a Postgres server to test against.
+Copy the local SQLite data into an empty Postgres database (one time): apply the migrations to the target, then run
+`npm run db:copy-to-postgres` with `TARGET_DATABASE_URL` set. The script refuses a target that already has rows,
+copies parents before children, and checks every table's row count. It deletes nothing.
 
 ### Test steps (when Docker is available)
 
@@ -93,16 +96,16 @@ Run these in PowerShell from the project folder. Do not write the database passw
    npx prisma migrate status --config prisma/postgres/prisma.config.ts
    ```
 
-4. After the runtime switch: generate the Postgres client and run the tests. The tests mock the database, so
-   they do not prove Postgres works on their own.
+4. Generate both clients and run the tests. The tests mock the database, so they do not prove Postgres works on
+   its own; step 5 does.
 
    ```powershell
-   npx prisma generate --config prisma/postgres/prisma.config.ts
+   npm run db:generate
    npm test
    ```
 
-5. Demo sync against Postgres (the real check): `npm run demo:seed`, then open the dashboard and run a sync
-   with a Riot key, or run `npm run worker` once and check the `SyncJob` rows.
+5. Copy the local data (optional) and run the demo seed against Postgres (the real check): `npm run demo:seed`, then
+   open the dashboard. Copy with `npm run db:copy-to-postgres` and `TARGET_DATABASE_URL` set to the same URL.
 
 6. Stop and remove the container:
 
