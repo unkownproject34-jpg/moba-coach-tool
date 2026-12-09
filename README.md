@@ -74,7 +74,10 @@ The important variables (the full list with defaults is in [docs/deploy.md](docs
 | `RIOT_API_KEY` | Your Riot API key (`RGAPI-…`). **Never commit it.** `.env` is git-ignored. |
 | `RIOT_PLATFORM` | Default server for new teams, e.g. `TR1`, `EUW1`, `KR`. Regional routing is derived automatically. |
 | `RIOT_RATE_LIMITS` | Rate limits as `count:seconds` pairs. Dev key: `20:1,100:120`. |
-| `DATABASE_URL` | SQLite file, default `file:./dev.db`. Postgres is not switched yet. |
+| `DATABASE_URL` | SQLite file (default `file:./dev.db`), or `postgresql://…` to run on Postgres. Postgres is in the code; the live test is pending. |
+| `SIGNUP_MODE` | `invite` (default): sign-up needs a single-use invite code from a platform admin. `open` allows public sign-up. |
+| `PLATFORM_ADMIN_EMAILS` | Comma-separated platform admins. They alone open `/admin` (invite codes, organizations with owners, the aggregate collector). |
+| `CONTACT_EMAIL` | Shown on the landing page for logged-out visitors. |
 | `BETTER_AUTH_SECRET` | Signs sessions. Generate with `openssl rand -base64 32`. |
 | `BETTER_AUTH_URL` | Public base URL, default `http://localhost:3000`. |
 | `AUTO_SYNC` / `AUTO_SYNC_INTERVAL_MINUTES` | Automatic soloQ sync on/off and interval (default on, 30 min). |
@@ -151,6 +154,19 @@ With `ANTHROPIC_API_KEY` set, the text box turns a sentence into a brief (`claud
 
 Brief templates are saved per team and re-run after every sync. A template that becomes valid sends a `COMP_UNLOCKED` notification (switchable like the other alerts) and is listed in the weekly report. Its status shows which single champion, added to one player's pool, would unlock or improve it. Those hints are hypothetical: they assume the player mains the champion.
 
+## Launch: invite-only, platform admin, Postgres and hosting
+
+- **Invite-only sign-up.** With `SIGNUP_MODE=invite` (the default), the API and the form both require a valid invite code.
+  Codes are created by platform admins on `/admin`, shown once, single-use and expiring (7 days by default).
+  Owners still add their own members directly. Logged-out visitors see a landing page.
+- **Platform admins** (`PLATFORM_ADMIN_EMAILS`) are separate from organization roles. Organization owners get no
+  platform-wide access. Create the first one with `npm run admin:create` (see the hosting guide).
+- **Postgres.** Set `DATABASE_URL` to a `postgresql://` URL to run on Postgres. `npm run check:schema` keeps the
+  SQLite and Postgres schemas identical; `npm run db:copy-to-postgres` copies local data into an empty database.
+- **Hosting and the Riot application.** [docs/deploy.md](docs/deploy.md) has the recommended setup (Railway for the web
+  app and the worker, Neon for Postgres) and click-by-click steps. [docs/riot-production-key.md](docs/riot-production-key.md)
+  has the answers for the Riot production key application. Nothing is deployed and no key has been submitted.
+
 ## Aggregate dataset and "what happens" (Phase 2.6)
 
 **Not a prediction.** Every number is a count over past games, shown with its sample size (n) and a 95% Wilson
@@ -188,6 +204,7 @@ npm run lint
 npm run typecheck      # or: npx tsc --noEmit
 npm run build && npm start
 npm run check:secrets  # scan the staged diff for keys and tokens
+npm run check:schema   # SQLite and Postgres schemas must stay identical
 ```
 
 The route sweep (`tests/routes-auth.test.ts`) calls every API handler: anonymous requests must get 401,
